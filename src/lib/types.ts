@@ -48,6 +48,7 @@ export interface Task {
   priority: Priority;
   due_date: string; // ISO date
   created_at: string;
+  completed_at?: string | null; // set when the task moves to "done", cleared if reopened
 }
 
 export interface Comment {
@@ -72,6 +73,7 @@ export type ActivityAction =
   | "created_team"
   | "joined_team"
   | "created_project"
+  | "deleted_project"
   | "created_task"
   | "moved_task"
   | "commented"

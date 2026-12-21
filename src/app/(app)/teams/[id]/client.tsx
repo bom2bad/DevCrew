@@ -1,11 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, FolderPlus, Lock, MessageCircle, UserPlus } from "lucide-react";
+import { ArrowLeft, FolderPlus, Lock, MessageCircle, Trash2, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ActivityFeed } from "@/components/activity-feed";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { useToast } from "@/components/providers";
 import { Avatar, Button, EmptyState, Field, inputClass, Modal, PageHeader, Progress } from "@/components/ui";
 import { useStore } from "@/lib/store";
@@ -21,6 +22,8 @@ export default function TeamDetailPage() {
   const [form, setForm] = useState({ name: "", description: "", deadline: "" });
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [confirming, setConfirming] = useState(false);
+  const router = useRouter();
 
   const team = db.teams.find((t) => t.id === id);
   const myRole = roleIn(id);
@@ -140,11 +143,25 @@ export default function TeamDetailPage() {
             </AnimatePresence>
           </ul>
           <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-            เจ้าของทีมเปลี่ยนบทบาทได้ · เจ้าของและแอดมินสร้างโปรเจกต์ เชิญสมาชิก และลบงานได้ · สมาชิกเพิ่มงาน ย้ายสถานะ และคอมเมนต์ได้
+            เจ้าของทีมเปลี่ยนบทบาทและลบทีมได้ · เจ้าของและแอดมินสร้างหรือลบโปรเจกต์ เชิญสมาชิก และลบงานได้ · สมาชิกเพิ่มงาน ย้ายสถานะ และคอมเมนต์ได้
           </p>
+          {myRole === "owner" && (
+            <div className="mt-5 rounded-xl border border-danger/30 p-4">
+              <p className="text-sm font-semibold text-danger-fg">ลบทีมนี้</p>
+              <p className="mt-1 text-xs text-muted">โปรเจกต์ งาน และประวัติทั้งหมดของทีมจะถูกลบไปด้วย</p>
+              <Button variant="danger" size="sm" className="mt-3" onClick={() => setConfirming(true)}><Trash2 className="size-4" />ลบทีม</Button>
+            </div>
+          )}
         </section>
       </div>
 
+      <ConfirmDelete open={confirming} onClose={() => setConfirming(false)} title="ลบทีม" name={team.name}
+        consequences={[`โปรเจกต์ ${projects.length} โปรเจกต์ และงาน ${db.tasks.filter((t) => projects.some((p) => p.id === t.project_id)).length} งาน`, `สมาชิก ${members.length} คนจะออกจากทีม (บัญชีของแต่ละคนยังอยู่)`, "ความคิดเห็นและประวัติการทำงานของทีม"]}
+        onConfirm={() => {
+          router.replace("/projects");
+          dispatch({ type: "deleteTeam", teamId: team.id });
+          toast(`ลบทีม “${team.name}” แล้ว`);
+        }} />
       <Modal open={modal === "project"} onClose={close} title="สร้างโปรเจกต์ใหม่">
         <form onSubmit={createProject} className="flex flex-col gap-4" noValidate>
           <Field label="ชื่อโปรเจกต์" error={errors.name}>

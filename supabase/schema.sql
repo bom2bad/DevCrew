@@ -53,8 +53,9 @@ create table tasks (
   description text not null default '',
   status      task_status not null default 'todo',
   priority    task_priority not null default 'medium',
-  due_date    date not null,
-  created_at  timestamptz not null default now()
+  due_date     date not null,
+  created_at   timestamptz not null default now(),
+  completed_at timestamptz -- set when status becomes 'done', cleared when reopened (trigger below)
 );
 
 create table comments (
@@ -87,11 +88,25 @@ create table direct_messages (
   check (sender_id <> recipient_id)
 );
 
+-- Keep completed_at in step with status, whoever updates the row.
+create or replace function set_completed_at() returns trigger language plpgsql as $$
+begin
+  if new.status = 'done' and (tg_op = 'INSERT' or old.status <> 'done') then
+    new.completed_at := now();
+  elsif new.status <> 'done' then
+    new.completed_at := null;
+  end if;
+  return new;
+end $$;
+create trigger tasks_completed_at before insert or update of status on tasks
+  for each row execute function set_completed_at();
+
 -- Indexes for the queries the app actually runs
 create index on team_members (user_id);
 create index on projects (team_id);
 create index on tasks (project_id, status);
 create index on tasks (assignee_id, due_date);
+create index on tasks (project_id, completed_at desc) where status = 'done'; -- "งานที่เสร็จแล้ว" tab
 create index on comments (task_id);
 create index on activity_logs (team_id, created_at desc);
 create index on direct_messages (sender_id, recipient_id, created_at);

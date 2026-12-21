@@ -1,10 +1,13 @@
 "use client";
 
-import { ArrowLeft, Lock, Plus, Search } from "lucide-react";
+import { ArrowLeft, Lock, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useState } from "react";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { type BoardView, DoneList, ViewTabs } from "@/components/done-list";
 import { KanbanBoard } from "@/components/kanban";
+import { useToast } from "@/components/providers";
 import { TaskDrawer } from "@/components/task-drawer";
 import { AddTaskModal } from "@/components/task-form";
 import { AvatarStack, Button, EmptyState, inputClass, PROJECT_BAR, ProjectPill, Panel, Progress } from "@/components/ui";
@@ -16,15 +19,22 @@ function ProjectBoard() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
   const router = useRouter();
-  const { db, me, roleIn } = useStore();
+  const { db, me, roleIn, dispatch } = useStore();
+  const toast = useToast();
   const [query, setQuery] = useState("");
   const [mine, setMine] = useState(false);
   const [adding, setAdding] = useState<TaskStatus | null>(null);
 
   const openTask = params.get("task");
-  const setOpenTask = useCallback((taskId: string | null) => {
-    router.replace(taskId ? `/projects/${id}?task=${taskId}` : `/projects/${id}`, { scroll: false });
+  const view: BoardView = params.get("view") === "done" ? "done" : "board";
+  const go = useCallback((v: BoardView, task: string | null) => {
+    const q = new URLSearchParams();
+    if (v === "done") q.set("view", "done");
+    if (task) q.set("task", task);
+    router.replace(q.size ? `/projects/${id}?${q}` : `/projects/${id}`, { scroll: false });
   }, [id, router]);
+  const setOpenTask = useCallback((taskId: string | null) => go(view, taskId), [go, view]);
+  const [confirming, setConfirming] = useState(false);
 
   const project = db.projects.find((p) => p.id === id);
   if (!project || !roleIn(project.team_id)) {
@@ -33,6 +43,8 @@ function ProjectBoard() {
   }
 
   const team = db.teams.find((t) => t.id === project.team_id)!;
+  const myRole = roleIn(team.id);
+  const canManage = myRole === "owner" || myRole === "admin";
   const members = db.team_members.filter((m) => m.team_id === team.id).map((m) => db.profiles.find((p) => p.id === m.user_id)!);
   const all = db.tasks.filter((t) => t.project_id === id);
   const tasks = all.filter((t) => (!mine || t.assignee_id === me?.id) && t.title.toLowerCase().includes(query.trim().toLowerCase()));
@@ -51,6 +63,11 @@ function ProjectBoard() {
         <div className="flex items-center gap-4">
           <AvatarStack users={members} max={4} />
           <Button onClick={() => setAdding("todo")}><Plus className="size-4" />เพิ่มงาน</Button>
+          {canManage && (
+            <Button variant="danger" onClick={() => setConfirming(true)} aria-label="ลบโปรเจกต์" title="ลบโปรเจกต์" className="px-3">
+              <Trash2 className="size-4" /><span className="hidden sm:inline">ลบโปรเจกต์</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -70,10 +87,18 @@ function ProjectBoard() {
             เฉพาะงานของฉัน
           </button>
         </div>
-        <KanbanBoard tasks={tasks} onOpen={setOpenTask} onAdd={setAdding} />
+        <ViewTabs view={view} onChange={(v) => go(v, null)} doneCount={tasks.filter((t) => t.status === "done").length} />
+        {view === "board" ? <KanbanBoard tasks={tasks} onOpen={setOpenTask} onAdd={setAdding} /> : <DoneList tasks={tasks} onOpen={setOpenTask} />}
       </Panel>
 
       <TaskDrawer taskId={openTask} onClose={() => setOpenTask(null)} />
+      <ConfirmDelete open={confirming} onClose={() => setConfirming(false)} title="ลบโปรเจกต์" name={project.name}
+        consequences={[`งานทั้งหมด ${all.length} งานในโปรเจกต์นี้`, "ความคิดเห็นทั้งหมดในงานเหล่านั้น"]}
+        onConfirm={() => {
+          router.replace(`/teams/${team.id}`);
+          dispatch({ type: "deleteProject", projectId: project.id });
+          toast(`ลบโปรเจกต์ “${project.name}” แล้ว`);
+        }} />
       <AddTaskModal open={adding !== null} status={adding ?? "todo"} projectId={id} onClose={() => setAdding(null)} />
     </>
   );

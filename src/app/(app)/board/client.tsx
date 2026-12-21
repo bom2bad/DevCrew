@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useState } from "react";
+import { type BoardView, DoneList, ViewTabs } from "@/components/done-list";
 import { KanbanBoard } from "@/components/kanban";
 import { TaskDrawer } from "@/components/task-drawer";
 import { AddTaskModal } from "@/components/task-form";
@@ -20,8 +21,16 @@ function Board() {
   const [project, setProject] = useState<string>("all");
   const [adding, setAdding] = useState<TaskStatus | null>(null);
 
+  // View and open task live in the URL, so "งานที่เสร็จแล้ว" can be linked and survives refresh.
   const openTask = params.get("task");
-  const setOpenTask = useCallback((id: string | null) => router.replace(id ? `/board?task=${id}` : "/board", { scroll: false }), [router]);
+  const view: BoardView = params.get("view") === "done" ? "done" : "board";
+  const go = useCallback((v: BoardView, task: string | null) => {
+    const q = new URLSearchParams();
+    if (v === "done") q.set("view", "done");
+    if (task) q.set("task", task);
+    router.replace(q.size ? `/board?${q}` : "/board", { scroll: false });
+  }, [router]);
+  const setOpenTask = useCallback((id: string | null) => go(view, id), [go, view]);
 
   const projects = db.projects.filter((p) => myTeamIds.includes(p.team_id));
   const tasks = db.tasks.filter((t) =>
@@ -48,8 +57,13 @@ function Board() {
           </div>
           <button aria-pressed={mine} onClick={() => setMine(!mine)} className={cn(chip(mine), "border border-line")}>เฉพาะงานของฉัน</button>
         </div>
-        <KanbanBoard tasks={tasks} onOpen={setOpenTask} onAdd={setAdding} />
-        <p className="mt-4 text-xs text-muted">ลากการ์ดไปคอลัมน์อื่นได้ หรือกดปุ่ม ⋮ บนการ์ดเพื่อย้ายสถานะ</p>
+        <ViewTabs view={view} onChange={(v) => go(v, null)} doneCount={tasks.filter((t) => t.status === "done").length} />
+        {view === "board" ? (
+          <>
+            <KanbanBoard tasks={tasks} onOpen={setOpenTask} onAdd={setAdding} />
+            <p className="mt-4 text-xs text-muted">ลากการ์ดไปคอลัมน์อื่นได้ หรือกดปุ่ม ⋮ บนการ์ดเพื่อย้ายสถานะ</p>
+          </>
+        ) : <DoneList tasks={tasks} onOpen={setOpenTask} />}
       </Panel>
       <TaskDrawer taskId={openTask} onClose={() => setOpenTask(null)} />
       <AddTaskModal open={adding !== null} status={adding ?? "todo"} projectId={project === "all" ? undefined : project} onClose={() => setAdding(null)} />

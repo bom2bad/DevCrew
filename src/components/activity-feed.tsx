@@ -11,6 +11,7 @@ function describe(a: ActivityLog) {
     case "created_team": return <>สร้างทีม “{a.target}”</>;
     case "joined_team": return <>เข้าร่วมทีม {a.target}</>;
     case "created_project": return <>สร้างโปรเจกต์ “{a.target}”</>;
+    case "deleted_project": return <>ลบโปรเจกต์ “{a.target}”</>;
     case "created_task": return <>เพิ่มงาน “{a.target}”</>;
     case "deleted_task": return <>ลบงาน “{a.target}”</>;
     case "commented": return <>แสดงความคิดเห็นใน “{a.target}”</>;

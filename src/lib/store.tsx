@@ -35,6 +35,8 @@ type Action =
   | { type: "moveTask"; taskId: string; status: TaskStatus }
   | { type: "updateTask"; taskId: string; patch: Partial<Pick<Task, "assignee_id" | "priority" | "due_date" | "title" | "description">> }
   | { type: "deleteTask"; taskId: string }
+  | { type: "deleteProject"; projectId: string }
+  | { type: "deleteTeam"; teamId: string }
   | { type: "comment"; taskId: string; content: string }
   | { type: "sendMessage"; to: string; body: string }
   | { type: "markRead"; from: string };
@@ -138,7 +140,8 @@ function reducer(state: State, action: Action): State {
     case "moveTask": {
       const { task, teamId } = teamOfTask(db, action.taskId);
       if (!task || !teamId || !roleIn(db, teamId, me) || task.status === action.status) return state;
-      const next = { ...db, tasks: db.tasks.map((t) => (t.id === task.id ? { ...t, status: action.status } : t)) };
+      const completed_at = action.status === "done" ? now() : null;
+      const next = { ...db, tasks: db.tasks.map((t) => (t.id === task.id ? { ...t, status: action.status, completed_at } : t)) };
       return { ...state, db: log(next, teamId, me, "moved_task", task.title, action.status) };
     }
 
@@ -153,6 +156,39 @@ function reducer(state: State, action: Action): State {
       if (!task || !teamId || !canManage(roleIn(db, teamId, me))) return state;
       const next = { ...db, tasks: db.tasks.filter((t) => t.id !== task.id), comments: db.comments.filter((c) => c.task_id !== task.id) };
       return { ...state, db: log(next, teamId, me, "deleted_task", task.title) };
+    }
+
+    // Deleting cascades the same way the foreign keys do in schema.sql (on delete cascade).
+    case "deleteProject": {
+      const project = db.projects.find((p) => p.id === action.projectId);
+      if (!project || !canManage(roleIn(db, project.team_id, me))) return state;
+      const taskIds = new Set(db.tasks.filter((t) => t.project_id === project.id).map((t) => t.id));
+      const next: DB = {
+        ...db,
+        projects: db.projects.filter((p) => p.id !== project.id),
+        tasks: db.tasks.filter((t) => !taskIds.has(t.id)),
+        comments: db.comments.filter((c) => !taskIds.has(c.task_id)),
+      };
+      return { ...state, db: log(next, project.team_id, me, "deleted_project", project.name) };
+    }
+
+    case "deleteTeam": {
+      // Only the owner can delete a team (same as the "teams delete" RLS policy).
+      if (roleIn(db, action.teamId, me) !== "owner") return state;
+      const projectIds = new Set(db.projects.filter((p) => p.team_id === action.teamId).map((p) => p.id));
+      const taskIds = new Set(db.tasks.filter((t) => projectIds.has(t.project_id)).map((t) => t.id));
+      return {
+        ...state,
+        db: {
+          ...db,
+          teams: db.teams.filter((t) => t.id !== action.teamId),
+          team_members: db.team_members.filter((m) => m.team_id !== action.teamId),
+          projects: db.projects.filter((p) => !projectIds.has(p.id)),
+          tasks: db.tasks.filter((t) => !taskIds.has(t.id)),
+          comments: db.comments.filter((c) => !taskIds.has(c.task_id)),
+          activity_logs: db.activity_logs.filter((a) => a.team_id !== action.teamId),
+        },
+      };
     }
 
     case "comment": {

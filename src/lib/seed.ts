@@ -55,10 +55,10 @@ export function createSeed(): DB {
       { id: "k7", project_id: "p1", assignee_id: "u2", title: "ปรับ UI ตาม Feedback", description: "", status: "review", priority: "low", due_date: day(1), created_at: ago(60 * 24 * 7) },
       { id: "k8", project_id: "p1", assignee_id: "u3", title: "แก้ไข Bug ในหน้า Calendar", description: "วันที่แสดงผิดเมื่อเปลี่ยนเดือน", status: "review", priority: "medium", due_date: day(0), created_at: ago(60 * 24 * 4) },
       // เสร็จสิ้น
-      { id: "k9", project_id: "p1", assignee_id: "u1", title: "ตั้งค่า Database Schema", description: "", status: "done", priority: "medium", due_date: day(-3), created_at: ago(60 * 24 * 12) },
-      { id: "k10", project_id: "p1", assignee_id: "u3", title: "ทำระบบแจ้งเตือน", description: "", status: "done", priority: "low", due_date: day(-1), created_at: ago(60 * 24 * 9) },
-      { id: "k11", project_id: "p2", assignee_id: "u5", title: "ส่งเกมเข้าประกวด", description: "", status: "done", priority: "high", due_date: day(-10), created_at: ago(60 * 24 * 14) },
-      { id: "k12", project_id: "p2", assignee_id: "u2", title: "ตัดต่อวิดีโอตัวอย่างเกม", description: "", status: "done", priority: "medium", due_date: day(-12), created_at: ago(60 * 24 * 15) },
+      { id: "k9", project_id: "p1", assignee_id: "u1", title: "ตั้งค่า Database Schema", description: "", status: "done", priority: "medium", due_date: day(-3), completed_at: day(-4), created_at: ago(60 * 24 * 12) },
+      { id: "k10", project_id: "p1", assignee_id: "u3", title: "ทำระบบแจ้งเตือน", description: "", status: "done", priority: "low", due_date: day(-1), completed_at: day(-2), created_at: ago(60 * 24 * 9) },
+      { id: "k11", project_id: "p2", assignee_id: "u5", title: "ส่งเกมเข้าประกวด", description: "", status: "done", priority: "high", due_date: day(-10), completed_at: day(-11), created_at: ago(60 * 24 * 14) },
+      { id: "k12", project_id: "p2", assignee_id: "u2", title: "ตัดต่อวิดีโอตัวอย่างเกม", description: "", status: "done", priority: "medium", due_date: day(-12), completed_at: day(-13), created_at: ago(60 * 24 * 15) },
     ],
     comments: [
       { id: "c1", task_id: "k5", user_id: "u2", content: "อย่าลืมเปิด RLS ที่ตาราง comments ด้วยนะ", created_at: ago(90) },
