@@ -1,18 +1,28 @@
 "use client";
 
-import { motion } from "motion/react";
-import { ChevronRight, Folder, Plus, Users } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronRight, CircleCheckBig, Folder, Plus, Users } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useToast } from "@/components/providers";
 import { AvatarStack, Button, EmptyState, Field, inputClass, Modal, PageHeader, Panel, PanelTitle } from "@/components/ui";
 import { ProjectCard } from "@/components/widgets";
 import { useStore } from "@/lib/store";
 import { ROLE_LABEL } from "@/lib/types";
+import { cn, projectProgress } from "@/lib/utils";
 import { fieldErrors, teamSchema } from "@/lib/validations";
 
-export default function ProjectsPage() {
+type ProjectTab = "active" | "done";
+const TABS = [
+  { id: "active" as const, label: "กำลังทำ", icon: Folder },
+  { id: "done" as const, label: "เสร็จแล้ว", icon: CircleCheckBig },
+];
+
+function ProjectsView() {
   const { db, myTeamIds, roleIn, dispatch } = useStore();
+  const params = useSearchParams();
+  const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", description: "" });
@@ -20,6 +30,15 @@ export default function ProjectsPage() {
 
   const teams = db.teams.filter((t) => myTeamIds.includes(t.id));
   const projects = db.projects.filter((p) => myTeamIds.includes(p.team_id));
+  // "Done" is derived from the tasks (every task finished), same rule as the status pill on the card.
+  const isDone = (id: string) => projectProgress(db.tasks.filter((t) => t.project_id === id)).status === "done";
+  const finished = projects.filter((p) => isDone(p.id));
+  const ongoing = projects.filter((p) => !isDone(p.id));
+
+  // The tab lives in the URL (?tab=done) so it can be linked and survives refresh.
+  const tab: ProjectTab = params.get("tab") === "done" ? "done" : "active";
+  const setTab = (t: ProjectTab) => router.replace(t === "done" ? "/projects?tab=done" : "/projects", { scroll: false });
+  const shown = tab === "done" ? finished : ongoing;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,17 +59,38 @@ export default function ProjectsPage() {
       <div className="flex flex-col gap-5">
         <Panel>
           <PanelTitle icon={<Folder />} right={`${projects.length} โปรเจกต์`}>โปรเจกต์ของฉัน</PanelTitle>
-          {projects.length ? (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {projects.map((p, i) => (
-                <motion.div key={p.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="flex">
-                  <div className="flex w-full [&>a]:w-full"><ProjectCard project={p} /></div>
-                </motion.div>
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon={<Folder className="size-6" />} title="ยังไม่มีโปรเจกต์" text="เข้าไปในทีมแล้วกด “โปรเจกต์ใหม่” เพื่อเริ่มโปรเจกต์แรก" />
-          )}
+          <div role="tablist" aria-label="สถานะโปรเจกต์" className="mb-5 flex w-fit rounded-xl border border-line bg-base p-1">
+            {TABS.map((t) => {
+              const active = tab === t.id;
+              const Icon = t.icon;
+              return (
+                <button key={t.id} role="tab" aria-selected={active} onClick={() => setTab(t.id)}
+                  className={cn("relative flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors", active ? "text-brand-fg" : "text-muted hover:text-text")}>
+                  {active && <motion.span layoutId="project-tab" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-lg border border-brand/30 bg-brand/12" />}
+                  <Icon className="relative size-4" aria-hidden />
+                  <span className="relative">{t.label}</span>
+                  <span className="relative rounded-full bg-panel-2 px-1.5 text-xs tabular-nums text-muted">{t.id === "done" ? finished.length : ongoing.length}</span>
+                </button>
+              );
+            })}
+          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={tab} role="tabpanel" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
+              {shown.length ? (
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {shown.map((p, i) => (
+                    <motion.div key={p.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="flex [&>a]:w-full">
+                      <ProjectCard project={p} />
+                    </motion.div>
+                  ))}
+                </div>
+              ) : tab === "done" ? (
+                <EmptyState icon={<CircleCheckBig className="size-6" />} title="ยังไม่มีโปรเจกต์ที่เสร็จ" text="โปรเจกต์จะย้ายมาอยู่ที่นี่เองเมื่องานทุกงานในโปรเจกต์อยู่ในคอลัมน์ “เสร็จสิ้น”" />
+              ) : (
+                <EmptyState icon={<Folder className="size-6" />} title="ไม่มีโปรเจกต์ที่กำลังทำ" text="เข้าไปในทีมแล้วกด “โปรเจกต์ใหม่” เพื่อเริ่มโปรเจกต์ถัดไป" />
+              )}
+            </motion.div>
+          </AnimatePresence>
         </Panel>
 
         <Panel>
@@ -95,4 +135,8 @@ export default function ProjectsPage() {
       </Modal>
     </>
   );
+}
+
+export default function ProjectsPage() {
+  return <Suspense><ProjectsView /></Suspense>;
 }

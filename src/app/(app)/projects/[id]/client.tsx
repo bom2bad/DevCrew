@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useState } from "react";
 import { ConfirmDelete } from "@/components/confirm-delete";
-import { type BoardView, DoneList, ViewTabs } from "@/components/done-list";
 import { KanbanBoard } from "@/components/kanban";
 import { useToast } from "@/components/providers";
 import { TaskDrawer } from "@/components/task-drawer";
@@ -26,14 +25,9 @@ function ProjectBoard() {
   const [adding, setAdding] = useState<TaskStatus | null>(null);
 
   const openTask = params.get("task");
-  const view: BoardView = params.get("view") === "done" ? "done" : "board";
-  const go = useCallback((v: BoardView, task: string | null) => {
-    const q = new URLSearchParams();
-    if (v === "done") q.set("view", "done");
-    if (task) q.set("task", task);
-    router.replace(q.size ? `/projects/${id}?${q}` : `/projects/${id}`, { scroll: false });
+  const setOpenTask = useCallback((taskId: string | null) => {
+    router.replace(taskId ? `/projects/${id}?task=${taskId}` : `/projects/${id}`, { scroll: false });
   }, [id, router]);
-  const setOpenTask = useCallback((taskId: string | null) => go(view, taskId), [go, view]);
   const [confirming, setConfirming] = useState(false);
 
   const project = db.projects.find((p) => p.id === id);
@@ -87,8 +81,7 @@ function ProjectBoard() {
             เฉพาะงานของฉัน
           </button>
         </div>
-        <ViewTabs view={view} onChange={(v) => go(v, null)} doneCount={tasks.filter((t) => t.status === "done").length} />
-        {view === "board" ? <KanbanBoard tasks={tasks} onOpen={setOpenTask} onAdd={setAdding} /> : <DoneList tasks={tasks} onOpen={setOpenTask} />}
+        <KanbanBoard tasks={tasks} onOpen={setOpenTask} onAdd={setAdding} />
       </Panel>
 
       <TaskDrawer taskId={openTask} onClose={() => setOpenTask(null)} />

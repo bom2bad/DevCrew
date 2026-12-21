@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { useStore } from "@/lib/store";
 import type { Project } from "@/lib/types";
-import { cn, projectProgress, sameDay } from "@/lib/utils";
+import { cn, formatDate, projectProgress, sameDay } from "@/lib/utils";
 import { AvatarStack, PROJECT_BAR, ProjectPill, Progress } from "./ui";
 
 /* ---------- Number that counts up once ---------- */
@@ -67,6 +67,8 @@ export function ProjectCard({ project }: { project: Project }) {
   const { db } = useStore();
   const tasks = db.tasks.filter((t) => t.project_id === project.id);
   const { done, total, pct, status } = projectProgress(tasks);
+  // A finished project's completion date is when its last task was done.
+  const finishedAt = status === "done" ? tasks.map((t) => t.completed_at ?? t.due_date).sort().at(-1) : undefined;
   const members = db.team_members.filter((m) => m.team_id === project.team_id).map((m) => db.profiles.find((p) => p.id === m.user_id)!);
   return (
     <Link href={`/projects/${project.id}`} className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-panel-2 p-4 pt-5 transition duration-300 hover:-translate-y-1 hover:border-accent/50">
@@ -77,6 +79,15 @@ export function ProjectCard({ project }: { project: Project }) {
       </div>
       <h3 className="mt-3 font-semibold group-hover:text-brand-fg">{project.name}</h3>
       <p className="mt-1 line-clamp-2 flex-1 text-sm text-muted">{project.description}</p>
+      {finishedAt && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span className="text-muted">เสร็จเมื่อ {formatDate(finishedAt)}</span>
+          {/* Compare the day the last task was finished with the project deadline. */}
+          {new Date(finishedAt) <= new Date(project.deadline)
+            ? <span className="rounded-full bg-brand/12 px-2 py-0.5 font-medium text-brand-fg">ส่งทันกำหนด</span>
+            : <span className="rounded-full bg-warn/14 px-2 py-0.5 font-medium text-warn-fg">ช้ากว่ากำหนด</span>}
+        </p>
+      )}
       <div className="mt-4 flex items-center justify-between text-sm">
         <span className="text-muted">{done}/{total} งานเสร็จ</span>
         <span className="font-semibold tabular-nums">{pct}%</span>
