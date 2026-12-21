@@ -128,3 +128,20 @@ h3 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+  iOS Safari date fields: by default they ignore width:100%, can overflow the sheet, and
+  collapse to zero height when empty. Make them behave like the other inputs.
+*/
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.25;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.25em;
+}

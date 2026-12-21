@@ -142,13 +142,19 @@ export function ProjectPill({ status }: { status: DerivedProjectStatus }) {
 /* ---------- Modal (Esc to close, animated, bottom sheet on mobile) ---------- */
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Callers often pass a new onClose on every render. Keep the latest one in a ref so the effect
+  // below runs only when the modal opens. (It used to re-run on every keystroke and pull focus back
+  // to the first field, which on iOS fought the date picker and froze the page.)
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
-    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>("input,textarea,select")?.focus(), 60);
+    // Focus the first text field once. Never a date/select field: on phones that opens a picker by itself.
+    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>("input:not([type=date]):not([type=hidden]),textarea")?.focus(), 60);
     return () => { window.removeEventListener("keydown", onKey); clearTimeout(t); };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <AnimatePresence>
