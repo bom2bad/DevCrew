@@ -8,12 +8,12 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const notoThai = Noto_Sans_Thai({ variable: "--font-noto-thai", subsets: ["thai"], weight: ["400", "500", "600", "700"] });
 
 export const metadata: Metadata = {
-  title: "CampusCrew — จัดการงานทีมสำหรับนักศึกษา",
-  description: "แพลตฟอร์มจัดการโปรเจกต์และกิจกรรมสำหรับนักศึกษา ชมรม และทีมงานมหาวิทยาลัย",
+  title: "DevCrew — จัดการงานและรีวิวสำหรับทีมพัฒนาซอฟต์แวร์",
+  description: "แพลตฟอร์มจัดการงาน ส่งงาน และรีวิวสำหรับทีมพัฒนาซอฟต์แวร์ ฟรีแลนซ์ และ side project",
 };
 
 // Applies the saved theme before first paint so there is no dark→light flash.
-const themeScript = `try{var t=localStorage.getItem("campuscrew:theme");if(t)document.documentElement.dataset.theme=t}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem("devcrew:theme");if(t)document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

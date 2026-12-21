@@ -1,7 +1,7 @@
 "use client";
 
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { Activity, CalendarDays, Clock3, ShieldCheck, SquareKanban } from "lucide-react";
+import { Activity, Clock3, GitPullRequest, ShieldCheck, SquareKanban } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Logo, Mascot } from "@/components/brand";
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 const COLS = [
   { label: "รอดำเนินการ", pill: "bg-accent/15 text-accent-fg" },
   { label: "กำลังดำเนินการ", pill: "bg-accent/15 text-accent-fg" },
-  { label: "รอตรวจ", pill: "bg-warn/15 text-warn-fg" },
+  { label: "รอรีวิว", pill: "bg-warn/15 text-warn-fg" },
   { label: "เสร็จสิ้น", pill: "bg-brand/15 text-brand-fg" },
 ];
 const STATIC_CARDS: Record<number, { t: string; c: string; p: string; pc: string }[]> = {
@@ -23,13 +23,15 @@ const STATIC_CARDS: Record<number, { t: string; c: string; p: string; pc: string
   3: [{ t: "ตั้งค่า Database Schema", c: "#86efac", p: "ปานกลาง", pc: "bg-warn/14 text-warn-fg" }],
 };
 
+const HERO_TASK = "เขียน E2E test ระบบ Login";
+
 function MiniCard({ t, c, p, pc, highlight, done }: { t: string; c: string; p: string; pc: string; highlight?: boolean; done?: boolean }) {
   return (
     <div className={cn("rounded-xl border bg-panel p-3 text-xs", highlight ? "border-brand/70 shadow-lg shadow-brand/10" : "border-line")}>
       <p className={cn("font-medium text-text", done && "text-muted line-through")}>{t}</p>
-      <p className="text-muted">CampusCrew Website</p>
+      <p className="text-muted">DevCrew Web App</p>
       <div className="mt-2 flex items-center gap-1.5">
-        <span className="grid size-5 place-items-center rounded-full text-[10px] font-bold text-[#1b1530]" style={{ background: c }}>{t === "ทดสอบระบบ Login" ? "P" : "B"}</span>
+        <span className="grid size-5 place-items-center rounded-full text-[10px] font-bold text-[#1b1530]" style={{ background: c }}>{t === HERO_TASK ? "P" : "B"}</span>
         <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", pc)}>{p}</span>
       </div>
     </div>
@@ -54,7 +56,7 @@ function LiveBoard() {
             {STATIC_CARDS[i].map((s) => <MiniCard key={s.t} {...s} done={i === 3} />)}
             {step === i && (
               <motion.div layoutId="hero-card" transition={{ type: "spring", stiffness: 220, damping: 26 }}>
-                <MiniCard t="ทดสอบระบบ Login" c="#fdba74" p="ปานกลาง" pc="bg-warn/14 text-warn-fg" highlight done={i === 3} />
+                <MiniCard t={HERO_TASK} c="#fdba74" p="ปานกลาง" pc="bg-warn/14 text-warn-fg" highlight done={i === 3} />
               </motion.div>
             )}
           </div>
@@ -65,10 +67,10 @@ function LiveBoard() {
 }
 
 const FEATURES = [
-  { icon: SquareKanban, title: "กระดานงานที่ลากวางได้", text: "เห็นทันทีว่างานไหนค้างและใครทำอะไร ลากการ์ดหรือกด ⋮ เพื่อเปลี่ยนสถานะ" },
-  { icon: Activity, title: "ประวัติว่าใครทำอะไร", text: "ทุกการสร้าง ย้าย และคอมเมนต์ถูกบันทึก ไม่ต้องย้อนอ่านแชตกลุ่ม" },
-  { icon: CalendarDays, title: "ปฏิทินกำหนดส่งรวม", text: "เดดไลน์จากทุกวิชาและทุกชมรมอยู่ในปฏิทินเดียว งานใกล้ส่งถูกเตือนก่อน" },
-  { icon: ShieldCheck, title: "สิทธิ์ตามบทบาท", text: "เจ้าของ แอดมิน และสมาชิกทำได้ต่างกัน คนนอกทีมมองไม่เห็นข้อมูลของทีม" },
+  { icon: SquareKanban, title: "บอร์ดงานของทั้งทีม", text: "เห็นทันทีว่างานไหนค้างและใครทำอะไร ลากการ์ดหรือกด ⋮ เพื่อเปลี่ยนสถานะ พร้อมปฏิทินเดดไลน์ทุกโปรเจกต์" },
+  { icon: GitPullRequest, title: "รีวิวก่อนปิดงาน", text: "แนบลิงก์ PR, Figma หรือไฟล์ แล้วรับ feedback เป็นรอบๆ งานจะ “เสร็จ” ได้ก็ต่อเมื่อผ่านรีวิวแล้ว" },
+  { icon: Activity, title: "ประวัติว่าใครทำอะไร", text: "ทุกการสร้าง ย้าย รีวิว และคอมเมนต์ถูกบันทึก ไม่ต้องย้อนไล่อ่านแชต" },
+  { icon: ShieldCheck, title: "สิทธิ์ตามบทบาท", text: "Owner, Admin และ Member ทำได้ต่างกัน บังคับด้วย Row Level Security คนนอกทีมมองไม่เห็นข้อมูลของทีม" },
 ];
 
 export default function Landing() {
@@ -102,12 +104,12 @@ export default function Landing() {
             <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease }}
               className="text-[2.5rem] font-bold leading-[1.2] tracking-tight sm:text-[3.4rem]">
               {/* Thai has no spaces between words, so phrase breaks are set by hand */}
-              <span className="whitespace-nowrap">งานกลุ่มไม่ต้อง</span><wbr />
-              <span className="whitespace-nowrap">ตามทวงในแชต</span><wbr />
-              <span className="whitespace-nowrap">อีกต่อไป</span>
+              <span className="whitespace-nowrap">จากงานแรก</span><wbr />
+              <span className="whitespace-nowrap">จนผ่านรีวิว</span><wbr />
+              <span className="whitespace-nowrap">จบในบอร์ดเดียว</span>
             </motion.h1>
             <motion.p initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.1, ease }} className="mt-5 max-w-lg text-lg text-muted">
-              CampusCrew รวมงาน เดดไลน์ และคนในทีมไว้ที่เดียว สำหรับกลุ่มโปรเจกต์ ชมรม และทีมจัดกิจกรรมในมหาวิทยาลัย
+              DevCrew รวมงาน การรีวิว และคนในทีมไว้ที่เดียว สำหรับทีมพัฒนาซอฟต์แวร์ ฟรีแลนซ์ และ side project
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.2, ease }} className="mt-8 flex flex-wrap items-center gap-4">
               <Link href={cta} className="btn-glow inline-flex min-h-12 items-center rounded-xl bg-brand px-6 font-semibold text-[#0c1a12] transition hover:brightness-110 active:scale-[0.97]">ลองใช้งานเดโม</Link>
@@ -124,7 +126,7 @@ export default function Landing() {
         </motion.div>
 
         <section aria-labelledby="feat-h" className="py-20">
-          <h2 id="feat-h" className="max-w-xl text-3xl font-bold sm:text-4xl">ทุกอย่างที่ทีมนักศึกษาต้องใช้ ไม่มีส่วนเกิน</h2>
+          <h2 id="feat-h" className="max-w-xl text-3xl font-bold sm:text-4xl">ทุกอย่างที่ทีมเดฟต้องใช้ ไม่มีส่วนเกิน</h2>
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
             {FEATURES.map(({ icon: Icon, title, text }, i) => (
               <motion.div key={title} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.5, delay: (i % 2) * 0.08, ease }}
@@ -141,13 +143,13 @@ export default function Landing() {
 
         <section className="hero-glow mb-20 rounded-3xl border border-line px-8 py-14 text-center">
           <h2 className="text-3xl font-bold">เริ่มจากทีมแรกของคุณ</h2>
-          <p className="mx-auto mt-3 max-w-md text-muted">สร้างทีม เชิญเพื่อน แล้วเพิ่มงานแรกได้ภายในหนึ่งนาที</p>
+          <p className="mx-auto mt-3 max-w-md text-muted">สร้างทีม เชิญเพื่อนร่วมทีม แล้วเพิ่มงานแรกได้ภายในหนึ่งนาที</p>
           <Link href={me ? "/projects" : "/register"} className="btn-glow mt-8 inline-flex min-h-12 items-center rounded-xl bg-brand px-6 font-semibold text-[#0c1a12] transition hover:brightness-110">สร้างทีม</Link>
         </section>
       </main>
 
       <footer className="relative border-t border-line py-8 text-center text-sm text-muted">
-        CampusCrew · โปรเจกต์ Portfolio — Next.js, TypeScript, Tailwind CSS
+        DevCrew · โปรเจกต์ Portfolio — Next.js, TypeScript, Tailwind CSS, Supabase
       </footer>
     </div>
   );

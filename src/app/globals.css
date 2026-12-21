@@ -3,7 +3,7 @@
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
 /*
-  CampusCrew design tokens — based on the reference mockup.
+  DevCrew design tokens — based on the reference mockup.
   Near-black violet base, mint green for primary actions, violet as the secondary accent.
   `*-fg` tokens are the text-safe version of each colour (≥ 4.5:1 on panels) and
   switch to darker shades in light mode, while fills stay the same.

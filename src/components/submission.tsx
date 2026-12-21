@@ -36,10 +36,10 @@ export function CardReviewBadge({ task }: { task: Task }) {
   const sub = latestSubmission(db, task.id);
   if (!sub || sub.status === "approved") return null;
   if (task.status === "review" && canReview(db, sub, me?.id ?? null))
-    return <span className="rounded-md bg-warn/15 px-1.5 py-0.5 text-[11px] font-semibold text-warn-fg">รอคุณตรวจ</span>;
+    return <span className="rounded-md bg-warn/15 px-1.5 py-0.5 text-[11px] font-semibold text-warn-fg">รอคุณรีวิว</span>;
   if (sub.status === "revision_requested" && task.status !== "review")
     return <span className="rounded-md bg-danger/14 px-1.5 py-0.5 text-[11px] font-semibold text-danger-fg">ต้องแก้ไข</span>;
-  if (sub.status === "in_review") return <span className="rounded-md bg-info/12 px-1.5 py-0.5 text-[11px] font-medium text-info-fg">กำลังตรวจ</span>;
+  if (sub.status === "in_review") return <span className="rounded-md bg-info/12 px-1.5 py-0.5 text-[11px] font-medium text-info-fg">กำลังรีวิว</span>;
   if (sub.status === "submitted" && sub.version > 1) return <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[11px] font-medium text-accent-fg">ส่งครั้งที่ {sub.version}</span>;
   return null;
 }
@@ -140,7 +140,7 @@ function SubmissionCard({ sub, compact }: { sub: Submission; compact?: boolean }
       <Attachments sub={sub} />
       {sub.reviewed_at && (
         <div className={cn("mt-3 rounded-lg border-l-2 px-3 py-2 text-sm", sub.status === "approved" ? "border-brand bg-brand/8" : "border-danger bg-danger/8")}>
-          <p className="text-xs text-muted"><b className="text-text">{reviewer?.username ?? "ผู้ตรวจ"}</b> {sub.status === "approved" ? "อนุมัติแล้ว" : "ขอให้แก้ไข"} · {timeAgo(sub.reviewed_at)}</p>
+          <p className="text-xs text-muted"><b className="text-text">{reviewer?.username ?? "ผู้รีวิว"}</b> {sub.status === "approved" ? "อนุมัติแล้ว" : "ขอให้แก้ไข"} · {timeAgo(sub.reviewed_at)}</p>
           {sub.feedback && <p className="mt-0.5 whitespace-pre-wrap">{sub.feedback}</p>}
         </div>
       )}
@@ -210,7 +210,7 @@ function SubmitForm({ task, version, onDone }: { task: Task; version: number; on
     }
     const attachments: Attachment[] = files.map((f) => ({ id: f.id, name: f.file.name, size: f.file.size, type: f.file.type || "application/octet-stream", preview: f.preview, stored: true }));
     dispatch({ type: "submitWork", taskId: task.id, note: r.data.note, links: r.data.links, files: attachments });
-    toast(`ส่งงานครั้งที่ ${version} ให้ตรวจแล้ว`);
+    toast(`ส่งงานครั้งที่ ${version} ให้รีวิวแล้ว`);
     setBusy(false);
     onDone();
   };
@@ -222,7 +222,7 @@ function SubmitForm({ task, version, onDone }: { task: Task; version: number; on
         <div>
           <label htmlFor="sub-note" className="text-sm font-medium">รายละเอียดการส่งงาน</label>
           <textarea id="sub-note" rows={3} value={note} onChange={(e) => { setNote(e.target.value); setErrors((x) => ({ ...x, note: "" })); }}
-            placeholder={version > 1 ? "แก้อะไรไปบ้างตาม feedback" : "ทำอะไรไปบ้าง ทดสอบอย่างไร มีอะไรให้ผู้ตรวจดูเป็นพิเศษ"}
+            placeholder={version > 1 ? "แก้อะไรไปบ้างตาม feedback" : "ทำอะไรไปบ้าง ทดสอบอย่างไร มีอะไรให้ผู้รีวิวดูเป็นพิเศษ"}
             aria-invalid={!!errors.note} aria-describedby={errors.note ? "sub-note-err" : undefined}
             className="mt-1.5 w-full resize-y rounded-xl border border-line bg-base px-3.5 py-2.5 text-sm outline-none transition focus:border-brand/60" />
           {errors.note && <p id="sub-note-err" role="alert" className="mt-1 text-xs text-danger-fg">{errors.note}</p>}
@@ -274,7 +274,7 @@ function SubmitForm({ task, version, onDone }: { task: Task; version: number; on
         {errors.attachments && <p role="alert" className="text-sm text-danger-fg">{errors.attachments}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onDone}>ยกเลิก</Button>
-          <Button type="submit" disabled={busy}><SendHorizontal className="size-4" />{busy ? "กำลังส่ง…" : `ส่งงานให้ตรวจ${version > 1 ? ` (ครั้งที่ ${version})` : ""}`}</Button>
+          <Button type="submit" disabled={busy}><SendHorizontal className="size-4" />{busy ? "กำลังส่ง…" : `ส่งงานให้รีวิว${version > 1 ? ` (ครั้งที่ ${version})` : ""}`}</Button>
         </div>
       </div>
     </motion.form>
@@ -289,7 +289,7 @@ function ReviewActions({ sub }: { sub: Submission }) {
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
 
-  // Opening a submission moves it from "ส่งแล้ว" to "กำลังตรวจ", so the sender knows someone is on it.
+  // Opening a submission moves it from "ส่งแล้ว" to "กำลังรีวิว", so the sender knows someone is on it.
   useEffect(() => {
     if (sub.status === "submitted") dispatch({ type: "startReview", submissionId: sub.id });
   }, [sub.id, sub.status, dispatch]);
@@ -302,7 +302,7 @@ function ReviewActions({ sub }: { sub: Submission }) {
 
   return (
     <div className="mt-3 rounded-xl border border-warn/35 bg-warn/[0.06] p-4">
-      <p className="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck className="size-4 text-warn-fg" aria-hidden />ตรวจงานนี้</p>
+      <p className="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck className="size-4 text-warn-fg" aria-hidden />รีวิวงานนี้</p>
       <label htmlFor="fb" className="sr-only">ความคิดเห็นถึงผู้ส่ง</label>
       <textarea id="fb" rows={3} value={feedback} onChange={(e) => { setFeedback(e.target.value); setError(""); }}
         placeholder="ความคิดเห็น (จำเป็นเมื่อขอให้แก้ไข)" aria-invalid={!!error}
@@ -339,7 +339,7 @@ export function ReviewSection({ task }: { task: Task }) {
 
   return (
     <section aria-labelledby="review-h" className="mb-6">
-      <h3 id="review-h" className="mb-3 flex items-center gap-2 font-semibold"><Paperclip className="size-4 text-brand-fg" aria-hidden />การส่งงานและการตรวจ</h3>
+      <h3 id="review-h" className="mb-3 flex items-center gap-2 font-semibold"><Paperclip className="size-4 text-brand-fg" aria-hidden />การส่งงานและการรีวิว</h3>
 
       {/* Revision requested: show what to fix above everything else */}
       {latest?.status === "revision_requested" && task.status !== "review" && (
@@ -353,8 +353,8 @@ export function ReviewSection({ task }: { task: Task }) {
         <>
           <p className="mb-2 text-xs text-muted">
             {latest.status === "in_review"
-              ? <>{db.profiles.find((p) => p.id === latest.reviewer_id)?.username} กำลังตรวจ</>
-              : <>รอ {reviewers.join(" หรือ ") || "หัวหน้าทีม"} ตรวจ</>}
+              ? <>{db.profiles.find((p) => p.id === latest.reviewer_id)?.username} กำลังรีวิว</>
+              : <>รอ {reviewers.join(" หรือ ") || "หัวหน้าทีม"} รีวิว</>}
           </p>
           <SubmissionCard sub={latest} />
           {mayReview && <ReviewActions sub={latest} />}
@@ -367,7 +367,7 @@ export function ReviewSection({ task }: { task: Task }) {
       )}
 
       {task.status === "done" && latest?.status === "approved" && <SubmissionCard sub={latest} />}
-      {task.status === "done" && !latest && <p className="text-sm text-muted">งานนี้ปิดไปก่อนมีระบบตรวจงาน จึงไม่มีประวัติการส่ง</p>}
+      {task.status === "done" && !latest && <p className="text-sm text-muted">งานนี้ปิดไปก่อนมีระบบรีวิวงาน จึงไม่มีประวัติการส่ง</p>}
 
       {(task.status === "todo" || task.status === "doing") && (
         maySubmit ? (
@@ -377,9 +377,9 @@ export function ReviewSection({ task }: { task: Task }) {
               : (
                 <motion.div key="btn" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   <Button className="w-full" onClick={() => setComposing(true)}>
-                    <SendHorizontal className="size-4" />{nextVersion > 1 ? `ส่งงานที่แก้แล้ว (ครั้งที่ ${nextVersion})` : "ส่งงานให้ตรวจ"}
+                    <SendHorizontal className="size-4" />{nextVersion > 1 ? `ส่งงานที่แก้แล้ว (ครั้งที่ ${nextVersion})` : "ส่งงานให้รีวิว"}
                   </Button>
-                  <p className="mt-2 text-center text-xs text-muted">แนบไฟล์หรือลิงก์ แล้วหัวหน้าทีมจะตรวจและอนุมัติ งานจึงจะย้ายไป “เสร็จสิ้น”</p>
+                  <p className="mt-2 text-center text-xs text-muted">แนบไฟล์หรือลิงก์ แล้วหัวหน้าทีมจะรีวิวและอนุมัติ งานจึงจะย้ายไป “เสร็จสิ้น”</p>
                 </motion.div>
               )}
           </AnimatePresence>

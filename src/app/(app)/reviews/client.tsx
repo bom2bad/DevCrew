@@ -42,7 +42,7 @@ function Row({ sub, onOpen }: { sub: Submission; onOpen: (taskId: string) => voi
 
 const STEPS = [
   { title: "ส่งงาน", text: "สมาชิกแนบไฟล์หรือลิงก์ พร้อมอธิบายสิ่งที่ทำ" },
-  { title: "กำลังตรวจ", text: "เปลี่ยนเองเมื่อหัวหน้าทีมเปิดดูงาน" },
+  { title: "กำลังรีวิว", text: "เปลี่ยนเองเมื่อหัวหน้าทีมเปิดดูงาน" },
   { title: "ขอให้แก้ไข", text: "ส่งกลับพร้อมความคิดเห็น แล้วสมาชิกส่งใหม่เป็นครั้งถัดไป" },
   { title: "อนุมัติ", text: "งานย้ายไป “เสร็จสิ้น” ได้ทางนี้ทางเดียว" },
 ];
@@ -56,15 +56,15 @@ function ReviewSidebar() {
   };
   const subs = db.submissions.filter((s) => myTeamIds.includes(teamOf(s.task_id)) && latestSubmission(db, s.task_id)?.id === s.id);
   const stats = [
-    { label: "รอคุณตรวจ", value: reviewQueue.length, tone: "text-warn-fg" },
-    { label: "รอตรวจทั้งหมดในทีม", value: subs.filter((s) => s.status === "submitted" || s.status === "in_review").length, tone: "text-accent-fg" },
+    { label: "รอคุณรีวิว", value: reviewQueue.length, tone: "text-warn-fg" },
+    { label: "รอรีวิวทั้งหมดในทีม", value: subs.filter((s) => s.status === "submitted" || s.status === "in_review").length, tone: "text-accent-fg" },
     { label: "กำลังแก้ไข", value: subs.filter((s) => s.status === "revision_requested").length, tone: "text-danger-fg" },
     { label: "อนุมัติใน 7 วัน", value: subs.filter((s) => s.status === "approved" && s.reviewed_at && daysUntil(s.reviewed_at) >= -7).length, tone: "text-brand-fg" },
   ];
   return (
     <div className="flex flex-col gap-5">
       <Panel>
-        <PanelTitle icon={<ClipboardCheck />}>สรุปการตรวจงาน</PanelTitle>
+        <PanelTitle icon={<ClipboardCheck />}>สรุปการรีวิวงาน</PanelTitle>
         <dl className="grid grid-cols-2 gap-2">
           {stats.map((s) => (
             <div key={s.label} className="rounded-xl border border-line bg-base/40 px-3 py-2.5">
@@ -114,17 +114,17 @@ function Reviews() {
   const queue = [...reviewQueue].sort((a, b) => a.created_at.localeCompare(b.created_at)); // oldest waiting first
 
   const tabs = [
-    { id: "queue" as const, label: "รอฉันตรวจ", icon: Inbox, count: queue.length },
+    { id: "queue" as const, label: "รอฉันรีวิว", icon: Inbox, count: queue.length },
     { id: "mine" as const, label: "งานที่ฉันส่ง", icon: SendHorizontal, count: mine.length },
   ];
   const list = tab === "queue" ? queue : mine;
 
   return (
     <>
-      <PageHeader title="ตรวจงาน" sub="งานที่สมาชิกส่งมาให้ตรวจ และสถานะงานที่คุณส่งไป" />
+      <PageHeader title="รีวิวงาน" sub="งานที่สมาชิกส่งมาให้รีวิว และสถานะงานที่คุณส่งไป" />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <Panel>
-        <div role="tablist" aria-label="รายการตรวจงาน" className="mb-4 grid grid-cols-2 rounded-xl border border-line bg-base p-1 sm:flex sm:w-fit">
+        <div role="tablist" aria-label="รายการรีวิวงาน" className="mb-4 grid grid-cols-2 rounded-xl border border-line bg-base p-1 sm:flex sm:w-fit">
           {tabs.map((t) => {
             const active = tab === t.id;
             const Icon = t.icon;
@@ -147,10 +147,10 @@ function Reviews() {
             </AnimatePresence>
           </ul>
         ) : tab === "queue" ? (
-          <EmptyState icon={<ClipboardCheck className="size-6" />} title="ไม่มีงานรอตรวจ"
-            text="เมื่อสมาชิกในทีมที่คุณเป็นเจ้าของหรือแอดมินส่งงาน งานจะมาอยู่ที่นี่ (งานที่คุณส่งเองต้องให้คนอื่นตรวจ)" />
+          <EmptyState icon={<ClipboardCheck className="size-6" />} title="ไม่มีงานรอรีวิว"
+            text="เมื่อสมาชิกในทีมที่คุณเป็นเจ้าของหรือแอดมินส่งงาน งานจะมาอยู่ที่นี่ (งานที่คุณส่งเองต้องให้คนอื่นรีวิว)" />
         ) : (
-          <EmptyState icon={<SendHorizontal className="size-6" />} title="ยังไม่เคยส่งงาน" text="เปิดงานของคุณในกระดานแล้วกด “ส่งงานให้ตรวจ”" />
+          <EmptyState icon={<SendHorizontal className="size-6" />} title="ยังไม่เคยส่งงาน" text="เปิดงานของคุณในกระดานแล้วกด “ส่งงานให้รีวิว”" />
         )}
       </Panel>
       <ReviewSidebar />

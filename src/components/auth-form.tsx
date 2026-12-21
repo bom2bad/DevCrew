@@ -43,7 +43,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         className="relative w-full max-w-md rounded-3xl border border-line bg-panel/90 p-8 shadow-2xl shadow-black/40 backdrop-blur">
         <Logo className="mb-8" />
         <h1 className="text-3xl font-bold">{isLogin ? "เข้าสู่ระบบ" : "สร้างบัญชี"}</h1>
-        <p className="mb-7 mt-1.5 text-muted">{isLogin ? "กลับมาทำงานกับทีมของคุณต่อ" : "ใช้อีเมลมหาวิทยาลัยเพื่อให้เพื่อนเชิญคุณเข้าทีมได้"}</p>
+        <p className="mb-7 mt-1.5 text-muted">{isLogin ? "กลับมาทำงานกับทีมของคุณต่อ" : "ใช้อีเมลที่เพื่อนร่วมทีมรู้จัก เพื่อให้เชิญคุณเข้าทีมได้"}</p>
 
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           {!isLogin && (
@@ -52,7 +52,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             </Field>
           )}
           <Field label="อีเมล" error={errors.email}>
-            {(id, d) => <input id={id} type="email" autoComplete="email" aria-describedby={d} aria-invalid={!!errors.email} className={inputClass} placeholder="name@campus.ac.th" value={form.email} onChange={set("email")} />}
+            {(id, d) => <input id={id} type="email" autoComplete="email" aria-describedby={d} aria-invalid={!!errors.email} className={inputClass} placeholder="you@example.com" value={form.email} onChange={set("email")} />}
           </Field>
           <Field label="รหัสผ่าน" error={errors.password} hint={isLogin ? undefined : "อย่างน้อย 6 ตัวอักษร"}>
             {(id, d) => <input id={id} type="password" autoComplete={isLogin ? "current-password" : "new-password"} aria-describedby={d} aria-invalid={!!errors.password} className={inputClass} value={form.password} onChange={set("password")} />}

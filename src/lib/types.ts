@@ -101,10 +101,10 @@ export interface Submission {
 }
 
 export const REVIEW_LABEL: Record<ReviewStatus, string> = {
-  submitted: "ส่งแล้ว รอตรวจ",
-  in_review: "กำลังตรวจ",
+  submitted: "ส่งแล้ว รอรีวิว",
+  in_review: "กำลังรีวิว",
   revision_requested: "ต้องแก้ไข",
-  approved: "ผ่านการตรวจ",
+  approved: "ผ่านการรีวิว",
 };
 
 export type ActivityAction =
@@ -145,7 +145,7 @@ export interface DB {
 export const STATUS_LABEL: Record<TaskStatus, string> = {
   todo: "รอดำเนินการ",
   doing: "กำลังดำเนินการ",
-  review: "รอตรวจ",
+  review: "รอรีวิว",
   done: "เสร็จสิ้น",
 };
 

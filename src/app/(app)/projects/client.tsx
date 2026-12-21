@@ -119,7 +119,7 @@ function ProjectsView() {
               })}
             </ul>
           ) : (
-            <EmptyState icon={<Users className="size-6" />} title="ยังไม่มีทีม" text="สร้างทีมสำหรับกลุ่มโปรเจกต์หรือชมรมของคุณ แล้วเชิญเพื่อนเข้ามาทำงานด้วยกัน"
+            <EmptyState icon={<Users className="size-6" />} title="ยังไม่มีทีม" text="สร้างทีมสำหรับโปรเจกต์ของคุณ แล้วเชิญเพื่อนร่วมทีมเข้ามาทำงานด้วยกัน"
               action={<Button onClick={() => setOpen(true)}><Plus className="size-4" />สร้างทีม</Button>} />
           )}
         </Panel>

@@ -12,7 +12,7 @@ import type { ActivityAction, Attachment, DB, Priority, Role, Submission, Task, 
   - Persisted to localStorage so the demo survives refreshes without a server.
 */
 
-const STORAGE_KEY = "campuscrew:v4"; // bumped when the seed data shape changes
+const STORAGE_KEY = "devcrew:v5"; // bumped when the seed data shape changes
 
 interface State {
   db: DB;
@@ -88,14 +88,14 @@ export function canReview(db: DB, sub: Submission | undefined, userId: string | 
 
 /**
  * Why a plain status change is not allowed, or null if it is.
- * "รอตรวจ" and "เสร็จสิ้น" can only be reached through submit / approve.
+ * "รอรีวิว" and "เสร็จสิ้น" can only be reached through submit / approve.
  */
 export function moveBlockReason(db: DB, task: Task, to: TaskStatus, userId: string | null): string | null {
   const teamId = teamIdOfTask(db, task);
   if (!teamId || !roleIn(db, teamId, userId)) return "คุณไม่ได้อยู่ในทีมนี้";
   if (task.status === to) return null;
-  if (task.status === "review") return "งานนี้รอตรวจอยู่ เปิดงานเพื่อตรวจ หรือยกเลิกการส่ง";
-  if (to === "review") return "ต้องกด “ส่งงานให้ตรวจ” พร้อมแนบงานก่อน";
+  if (task.status === "review") return "งานนี้รอรีวิวอยู่ เปิดงานเพื่อรีวิว หรือยกเลิกการส่ง";
+  if (to === "review") return "ต้องกด “ส่งงานให้รีวิว” พร้อมแนบงานก่อน";
   if (to === "done") return "งานจะเสร็จเมื่อหัวหน้าทีมอนุมัติผลงานแล้วเท่านั้น";
   if (task.status === "done" && !canManage(roleIn(db, teamId, userId))) return "เฉพาะเจ้าของทีมหรือแอดมินที่เปิดงานที่เสร็จแล้วอีกครั้งได้";
   return null;

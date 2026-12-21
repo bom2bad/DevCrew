@@ -70,7 +70,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
                 <dd>
                   <select aria-label="สถานะ" value={task.status} className={selectClass}
                     onChange={(e) => { dispatch({ type: "moveTask", taskId: task.id, status: e.target.value as TaskStatus }); toast("อัปเดตสถานะแล้ว"); }}>
-                    {/* "รอตรวจ" and "เสร็จสิ้น" are reached through submit / approve, so they can't be picked here */}
+                    {/* "รอรีวิว" and "เสร็จสิ้น" are reached through submit / approve, so they can't be picked here */}
                     {(Object.entries(STATUS_LABEL) as [TaskStatus, string][]).map(([k, v]) => (
                       <option key={k} value={k} disabled={!!moveBlockReason(db, task, k, me?.id ?? null)}>{v}</option>
                     ))}

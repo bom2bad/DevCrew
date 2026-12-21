@@ -17,7 +17,7 @@ export function Logo({ className }: { className?: string }) {
   return (
     <Link href="/" className={cn("flex items-center gap-2.5 text-xl font-bold tracking-tight", className)}>
       <CatMark className="size-7 text-text" />
-      <span>Campus<span className="text-brand-fg">Crew</span></span>
+      <span>Dev<span className="text-brand-fg">Crew</span></span>
     </Link>
   );
 }

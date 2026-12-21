@@ -5,7 +5,7 @@
   In the Supabase version this is the private "submissions" Storage bucket (see schema.sql).
 */
 
-const DB_NAME = "campuscrew-files";
+const DB_NAME = "devcrew-files";
 const STORE = "files";
 
 function open(): Promise<IDBDatabase> {

@@ -58,7 +58,7 @@ function Dashboard() {
       <motion.section variants={item} className="hero-glow relative overflow-hidden rounded-2xl border border-line px-6 py-7 sm:px-8">
         <div className="relative z-10 max-w-xl">
           <h1 className="text-3xl font-bold tracking-tight sm:text-[2.1rem]">{greeting()}, {me?.username}</h1>
-          <p className="mt-1.5 text-muted">วันนี้มี {dueToday} งานถึงกำหนดส่ง และ {inReview} งานรอตรวจ</p>
+          <p className="mt-1.5 text-muted">วันนี้มี {dueToday} งานถึงกำหนดส่ง และ {inReview} งานรอรีวิว</p>
           {next ? (
             <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl border border-line bg-base/50 px-4 py-3 backdrop-blur sm:w-fit">
               <span className="relative flex size-2.5" aria-hidden>

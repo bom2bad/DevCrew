@@ -15,7 +15,7 @@ function describe(a: ActivityLog) {
     case "created_task": return <>เพิ่มงาน “{a.target}”</>;
     case "deleted_task": return <>ลบงาน “{a.target}”</>;
     case "commented": return <>แสดงความคิดเห็นใน “{a.target}”</>;
-    case "submitted_work": return <>ส่งงาน “{a.target}” ให้ตรวจ{a.meta && a.meta !== "1" && <> (ครั้งที่ {a.meta})</>}</>;
+    case "submitted_work": return <>ส่งงาน “{a.target}” ให้รีวิว{a.meta && a.meta !== "1" && <> (ครั้งที่ {a.meta})</>}</>;
     case "approved_work": return <>อนุมัติงาน “{a.target}”</>;
     case "requested_revision": return <>ขอให้แก้ไขงาน “{a.target}”</>;
     case "moved_task":

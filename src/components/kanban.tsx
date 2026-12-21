@@ -43,7 +43,7 @@ function CardBody({ task, dragging }: { task: Task; dragging?: boolean }) {
 }
 
 /**
- * One place that decides what a drag or menu move does. Moves into "รอตรวจ"/"เสร็จสิ้น" are part of the
+ * One place that decides what a drag or menu move does. Moves into "รอรีวิว"/"เสร็จสิ้น" are part of the
  * review workflow, so instead of moving the card we open it where the user can submit or review.
  */
 function useMove(onOpen: (id: string) => void) {

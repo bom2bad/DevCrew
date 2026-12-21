@@ -71,11 +71,11 @@ export function RoleFocus({ onOpen }: { onOpen: (taskId: string) => void }) {
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <Mini label="รอคุณตรวจ" value={queue.length} tone="text-warn-fg" href="/reviews" />
+              <Mini label="รอคุณรีวิว" value={queue.length} tone="text-warn-fg" href="/reviews" />
               <Mini label="ยังไม่มีผู้รับผิดชอบ" value={unassigned.length} tone="text-accent-fg" href="/board" />
               <Mini label="สมาชิกในทีม" value={memberCount} tone="text-text" href={`/teams/${managed[0]}`} />
             </div>
-            <p className="mb-1.5 mt-4 text-sm font-medium">งานที่ต้องตรวจ</p>
+            <p className="mb-1.5 mt-4 text-sm font-medium">งานที่ต้องรีวิว</p>
             {queue.length ? (
               <ul className="-mx-2">
                 {queue.slice(0, 3).map((s) => {
@@ -93,9 +93,9 @@ export function RoleFocus({ onOpen }: { onOpen: (taskId: string) => void }) {
                   );
                 })}
               </ul>
-            ) : <p className="text-sm text-muted">ไม่มีงานรอตรวจ ทุกงานที่ส่งมาตรวจครบแล้ว</p>}
+            ) : <p className="text-sm text-muted">ไม่มีงานรอรีวิว ทุกงานที่ส่งมารีวิวครบแล้ว</p>}
             <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4 text-sm">
-              <Link href="/reviews" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-panel-2 px-3 font-medium hover:text-brand-fg"><ClipboardCheck className="size-4" aria-hidden />ตรวจงาน</Link>
+              <Link href="/reviews" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-panel-2 px-3 font-medium hover:text-brand-fg"><ClipboardCheck className="size-4" aria-hidden />รีวิวงาน</Link>
               <Link href="/board" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-panel-2 px-3 font-medium hover:text-brand-fg"><UserPlus className="size-4" aria-hidden />มอบหมายงาน</Link>
               <Link href={`/teams/${managed[0]}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-panel-2 px-3 font-medium hover:text-brand-fg"><Users className="size-4" aria-hidden />จัดการสมาชิก</Link>
             </div>
@@ -107,15 +107,15 @@ export function RoleFocus({ onOpen }: { onOpen: (taskId: string) => void }) {
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/12 text-brand-fg"><SendHorizontal className="size-5" aria-hidden /></span>
             <div>
               <p className="font-semibold">ในฐานะสมาชิก</p>
-              <p className="text-sm text-muted">งานที่ได้รับมอบหมายและผลการตรวจ</p>
+              <p className="text-sm text-muted">งานที่ได้รับมอบหมายและผลการรีวิว</p>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <Mini label="งานที่ต้องทำ" value={working.length} tone="text-brand-fg" href="/board" />
-            <Mini label="ส่งแล้ว รอตรวจ" value={waiting.length} tone="text-accent-fg" href="/reviews?tab=mine" />
+            <Mini label="ส่งแล้ว รอรีวิว" value={waiting.length} tone="text-accent-fg" href="/reviews?tab=mine" />
             <Mini label="ต้องแก้ไข" value={toFix.length} tone="text-danger-fg" href="/reviews?tab=mine" />
           </div>
-          <p className="mb-1.5 mt-4 text-sm font-medium">ผลการตรวจล่าสุด</p>
+          <p className="mb-1.5 mt-4 text-sm font-medium">ผลการรีวิวล่าสุด</p>
           {memberList.length ? (
             <ul className="-mx-2">
               {memberList.map((t) => {
@@ -134,7 +134,7 @@ export function RoleFocus({ onOpen }: { onOpen: (taskId: string) => void }) {
               })}
             </ul>
           ) : nextUp ? (
-            <p className="text-sm text-muted">ยังไม่มีงานที่ส่งตรวจ งานถัดไปของคุณคือ “{nextUp.title}” ({dueShort(nextUp.due_date)})</p>
+            <p className="text-sm text-muted">ยังไม่มีงานที่ส่งรีวิว งานถัดไปของคุณคือ “{nextUp.title}” ({dueShort(nextUp.due_date)})</p>
           ) : <p className="text-sm text-muted">ไม่มีงานค้าง</p>}
           <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4 text-sm">
             <Link href="/reviews?tab=mine" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-panel-2 px-3 font-medium hover:text-brand-fg"><SendHorizontal className="size-4" aria-hidden />งานที่ฉันส่ง</Link>

@@ -1,4 +1,4 @@
--- CampusCrew — PostgreSQL schema for Supabase
+-- DevCrew — PostgreSQL schema for Supabase
 -- Run in Supabase SQL editor. Matches src/lib/types.ts one-to-one.
 
 create extension if not exists "pgcrypto";
@@ -180,7 +180,7 @@ create or replace function guard_task_status() returns trigger language plpgsql 
 begin
   if new.status is distinct from old.status
      and (new.status in ('review', 'done') or old.status = 'review')
-     and coalesce(current_setting('campuscrew.workflow', true), '') <> 'on' then
+     and coalesce(current_setting('devcrew.workflow', true), '') <> 'on' then
     raise exception 'use submit_work / review_submission to change this status';
   end if;
   if old.status = 'done' and new.status <> 'done' and not is_manager(team_of_project(new.project_id)) then
@@ -205,7 +205,7 @@ begin
   insert into submissions (task_id, submitter_id, version, note, links)
     values (p_task, auth.uid(), v, p_note, p_links) returning id into sid;
 
-  perform set_config('campuscrew.workflow', 'on', true);
+  perform set_config('devcrew.workflow', 'on', true);
   update tasks set status = 'review', assignee_id = coalesce(assignee_id, auth.uid()) where id = p_task;
   insert into activity_logs (team_id, actor_id, action, target, meta) values (team, auth.uid(), 'submitted_work', t.title, v::text);
   return sid;
@@ -239,7 +239,7 @@ begin
          reviewer_id = auth.uid(), reviewed_at = now(), feedback = coalesce(p_feedback, '')
    where id = s.id;
 
-  perform set_config('campuscrew.workflow', 'on', true);
+  perform set_config('devcrew.workflow', 'on', true);
   update tasks set status = case when p_approve then 'done' else 'doing' end::task_status where id = t.id;
   insert into activity_logs (team_id, actor_id, action, target, meta)
     values (team, auth.uid(), case when p_approve then 'approved_work' else 'requested_revision' end, t.title, s.version::text);
@@ -253,7 +253,7 @@ begin
   delete from submissions where id = p_submission and submitter_id = auth.uid() and status = 'submitted'
   returning task_id into tid;
   if tid is null then raise exception 'cannot withdraw this submission'; end if;
-  perform set_config('campuscrew.workflow', 'on', true);
+  perform set_config('devcrew.workflow', 'on', true);
   update tasks set status = 'doing' where id = tid;
 end $$;
 

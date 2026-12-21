@@ -24,7 +24,7 @@ export function ThemeToggle() {
   const toggle = () => {
     const next = theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
-    localStorage.setItem("campuscrew:theme", next);
+    localStorage.setItem("devcrew:theme", next);
   };
   return (
     <button onClick={toggle} aria-label={theme === "dark" ? "เปลี่ยนเป็นธีมสว่าง" : "เปลี่ยนเป็นธีมมืด"}
@@ -160,7 +160,7 @@ function Notifications() {
             className="absolute right-0 top-[calc(100%+8px)] z-40 max-h-[70vh] w-80 origin-top-right overflow-y-auto rounded-2xl border border-line bg-panel p-2 shadow-2xl shadow-black/40">
             {(reviewQueue.length > 0 || revisions.length > 0) && (
               <>
-                <p className="px-3 pb-1 pt-2 text-sm font-semibold">การตรวจงาน</p>
+                <p className="px-3 pb-1 pt-2 text-sm font-semibold">การรีวิวงาน</p>
                 {reviewQueue.map((sub) => {
                   const t = db.tasks.find((x) => x.id === sub.task_id);
                   const who = db.profiles.find((p) => p.id === sub.submitter_id);
@@ -169,7 +169,7 @@ function Notifications() {
                       <Avatar user={who} size={30} />
                       <span className="min-w-0 text-sm">
                         <span className="block truncate font-medium">{t?.title}</span>
-                        <span className="text-xs text-warn-fg">{who?.username} ส่งงานมาให้คุณตรวจ</span>
+                        <span className="text-xs text-warn-fg">{who?.username} ส่งงานมาให้คุณรีวิว</span>
                       </span>
                     </Link>
                   );

@@ -11,7 +11,7 @@ import { cn, daysUntil, dueLabel, sameDay } from "@/lib/utils";
 const LEGEND = [
   { color: "var(--accent)", label: "งานทั่วไป" },
   { color: "var(--danger)", label: "งานด่วน" },
-  { color: "var(--warn)", label: "รอตรวจ" },
+  { color: "var(--warn)", label: "รอรีวิว" },
   { color: "var(--brand)", label: "ส่งโปรเจกต์" },
   { color: "var(--muted)", label: "เสร็จแล้ว" },
 ];
