@@ -6,6 +6,7 @@ import { useToast } from "@/components/providers";
 import { Avatar, Button, Field, inputClass, PageHeader } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { POSITION_SUGGESTIONS } from "@/lib/types";
 import { registerSchema } from "@/lib/validations";
 
 const COLORS = ["#86efac", "#c4b5fd", "#fdba74", "#7dd3fc", "#f9a8d4"];
@@ -14,7 +15,7 @@ export default function SettingsPage() {
   const { me, dispatch } = useStore();
   const toast = useToast();
   const [username, setUsername] = useState(me?.username ?? "");
-  const [faculty, setFaculty] = useState(me?.faculty ?? "");
+  const [title, setTitle] = useState(me?.title ?? "");
   const [color, setColor] = useState(me?.color ?? COLORS[0]);
   const [error, setError] = useState("");
 
@@ -24,7 +25,7 @@ export default function SettingsPage() {
     e.preventDefault();
     const r = registerSchema.shape.username.safeParse(username);
     if (!r.success) return setError(r.error.issues[0].message);
-    dispatch({ type: "updateProfile", username: r.data, faculty: faculty.trim(), color });
+    dispatch({ type: "updateProfile", username: r.data, title: title.trim().slice(0, 40), color });
     setError("");
     toast("บันทึกโปรไฟล์แล้ว");
   };
@@ -50,8 +51,13 @@ export default function SettingsPage() {
             <Field label="ชื่อที่แสดง" error={error}>
               {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!error} className={inputClass} value={username} onChange={(e) => setUsername(e.target.value)} />}
             </Field>
-            <Field label="คณะ / สาขา">
-              {(id) => <input id={id} className={inputClass} value={faculty} onChange={(e) => setFaculty(e.target.value)} />}
+            <Field label="ตำแหน่ง (Role)" hint="แสดงใต้ชื่อของคุณในทีม เช่น Developer หรือ Designer">
+              {(id, d) => (
+                <>
+                  <input id={id} aria-describedby={d} list="position-list" maxLength={40} className={inputClass} placeholder="เลือกหรือพิมพ์ตำแหน่ง" value={title} onChange={(e) => setTitle(e.target.value)} />
+                  <datalist id="position-list">{POSITION_SUGGESTIONS.map((p) => <option key={p} value={p} />)}</datalist>
+                </>
+              )}
             </Field>
             <Field label="อีเมล" hint="ใช้สำหรับเข้าสู่ระบบและรับคำเชิญเข้าทีม">
               {(id, d) => <input id={id} aria-describedby={d} className={cn(inputClass, "opacity-70")} value={me.email} readOnly />}

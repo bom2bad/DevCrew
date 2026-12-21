@@ -15,11 +15,11 @@ export const DEMO_USER_ID = "u1";
 export function createSeed(): DB {
   return {
     profiles: [
-      { id: "u1", username: "Bom", email: "bom@campus.ac.th", color: "#86efac", title: "Developer", faculty: "วิศวกรรมคอมพิวเตอร์" },
-      { id: "u2", username: "Mint", email: "mint@campus.ac.th", color: "#c4b5fd", title: "Designer", faculty: "ศิลปกรรม" },
-      { id: "u3", username: "Pond", email: "pond@campus.ac.th", color: "#fdba74", title: "QA", faculty: "วิทยาการคอมพิวเตอร์" },
-      { id: "u4", username: "Fah", email: "fah@campus.ac.th", color: "#7dd3fc", title: "Data Analyst", faculty: "สถิติ" },
-      { id: "u5", username: "Nan", email: "nan@campus.ac.th", color: "#f9a8d4", title: "Game Designer", faculty: "นิเทศศาสตร์" },
+      { id: "u1", username: "Bom", email: "bom@campus.ac.th", color: "#86efac", title: "Developer" },
+      { id: "u2", username: "Mint", email: "mint@campus.ac.th", color: "#c4b5fd", title: "Designer" },
+      { id: "u3", username: "Pond", email: "pond@campus.ac.th", color: "#fdba74", title: "QA" },
+      { id: "u4", username: "Fah", email: "fah@campus.ac.th", color: "#7dd3fc", title: "Data Analyst" },
+      { id: "u5", username: "Nan", email: "nan@campus.ac.th", color: "#f9a8d4", title: "Game Designer" },
     ],
     teams: [
       { id: "t1", name: "Dev Team", description: "ทีมพัฒนาเว็บ CampusCrew", owner_id: "u1", created_at: ago(60 * 24 * 45) },
@@ -71,6 +71,14 @@ export function createSeed(): DB {
       { id: "a4", team_id: "t1", actor_id: "u3", action: "moved_task", target: "ทำระบบแจ้งเตือน", meta: "done", created_at: ago(60) },
       { id: "a5", team_id: "t3", actor_id: "u4", action: "created_task", target: "เก็บ requirement จากผู้ใช้", created_at: ago(60 * 3) },
       { id: "a6", team_id: "t2", actor_id: "u5", action: "moved_task", target: "ส่งเกมเข้าประกวด", meta: "done", created_at: ago(60 * 24 * 2) },
+    ],
+    messages: [
+      { id: "dm1", sender_id: "u1", recipient_id: "u2", body: "Mint ช่วยส่งไฟล์ Figma หน้า Landing ให้หน่อยได้ไหม", created_at: ago(60 * 3), read_at: ago(60 * 3) },
+      { id: "dm2", sender_id: "u2", recipient_id: "u1", body: "ได้เลย เดี๋ยวแชร์ลิงก์ให้ในทีมนะ", created_at: ago(60 * 2 + 50), read_at: ago(60 * 2) },
+      { id: "dm3", sender_id: "u2", recipient_id: "u1", body: "ส่งให้แล้ว ลองดูส่วน Hero ก่อน ถ้าโอเคจะทำหน้าอื่นต่อ", created_at: ago(12), read_at: null },
+      { id: "dm4", sender_id: "u3", recipient_id: "u1", body: "Bug หน้า Calendar แก้แล้ว รบกวนตรวจให้หน่อยครับ", created_at: ago(30), read_at: null },
+      { id: "dm5", sender_id: "u1", recipient_id: "u4", body: "Fah ชุดข้อมูลสำหรับ Dashboard ได้หรือยัง", created_at: ago(60 * 24), read_at: ago(60 * 23) },
+      { id: "dm6", sender_id: "u4", recipient_id: "u1", body: "ได้แล้ว อยู่ในโฟลเดอร์ Drive ของชมรม", created_at: ago(60 * 22), read_at: ago(60 * 21) },
     ],
   };
 }

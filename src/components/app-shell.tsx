@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { CalendarDays, Crown, Folder, House, LogOut, SquareKanban, Zap } from "lucide-react";
+import { CalendarDays, Crown, Folder, House, LogOut, MessageCircle, SquareKanban, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -16,14 +16,26 @@ const NAV = [
   { href: "/dashboard", label: "หน้าหลัก", icon: House },
   { href: "/board", label: "กระดานงาน", icon: SquareKanban },
   { href: "/projects", label: "โปรเจกต์", icon: Folder, also: ["/teams"] },
+  { href: "/chat", label: "แชท", icon: MessageCircle, badge: true },
   { href: "/calendar", label: "ปฏิทิน", icon: CalendarDays },
-  { href: "/activity", label: "กิจกรรมล่าสุด", icon: Zap },
+  // On phones the bottom bar holds 5 items; activity stays reachable from the home page.
+  { href: "/activity", label: "กิจกรรมล่าสุด", icon: Zap, desktopOnly: true },
 ];
+
+function Badge({ n, className }: { n: number; className?: string }) {
+  if (!n) return null;
+  return (
+    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} aria-label={`${n} ข้อความที่ยังไม่อ่าน`}
+      className={cn("grid min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[11px] font-bold leading-5 text-white", className)}>
+      {n > 9 ? "9+" : n}
+    </motion.span>
+  );
+}
 
 export { Logo };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { db, me, hydrated, dispatch } = useStore();
+  const { db, me, hydrated, dispatch, unreadCount } = useStore();
   const toast = useToast();
   const pathname = usePathname();
   const router = useRouter();
@@ -64,6 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 <Icon className="relative size-[18px]" aria-hidden />
                 <span className="relative">{n.label}</span>
+                {n.badge && <Badge n={unreadCount} className="relative ml-auto" />}
               </Link>
             );
           })}
@@ -104,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile bottom nav */}
       <nav aria-label="เมนูหลัก" className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-5 rounded-2xl border border-line bg-panel/95 p-1.5 shadow-2xl shadow-black/40 backdrop-blur lg:hidden">
-        {NAV.map((n) => {
+        {NAV.filter((n) => !n.desktopOnly).map((n) => {
           const active = isActive(n);
           const Icon = n.icon;
           return (
@@ -112,6 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={cn("relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium", active ? "text-brand-fg" : "text-muted")}>
               {active && <motion.span layoutId="mnav-pill" className="absolute inset-0 rounded-xl border border-brand/30 bg-brand/12" />}
               <Icon className="relative size-5" aria-hidden />
+              {n.badge && <Badge n={unreadCount} className="absolute right-[18%] top-0.5" />}
               <span className="relative truncate">{n.label}</span>
             </Link>
           );

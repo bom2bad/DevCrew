@@ -12,7 +12,7 @@ import type { ActivityAction, DB, Priority, Role, Task, TaskStatus } from "./typ
   - Persisted to localStorage so the demo survives refreshes without a server.
 */
 
-const STORAGE_KEY = "campuscrew:v2"; // bumped when the seed data shape changes
+const STORAGE_KEY = "campuscrew:v3"; // bumped when the seed data shape changes
 
 interface State {
   db: DB;
@@ -26,7 +26,7 @@ type Action =
   | { type: "register"; username: string; email: string }
   | { type: "logout" }
   | { type: "reset" }
-  | { type: "updateProfile"; username: string; faculty: string; color: string }
+  | { type: "updateProfile"; username: string; title: string; color: string }
   | { type: "createTeam"; name: string; description: string }
   | { type: "inviteMember"; teamId: string; email: string }
   | { type: "setRole"; teamId: string; userId: string; role: Role }
@@ -35,14 +35,22 @@ type Action =
   | { type: "moveTask"; taskId: string; status: TaskStatus }
   | { type: "updateTask"; taskId: string; patch: Partial<Pick<Task, "assignee_id" | "priority" | "due_date" | "title" | "description">> }
   | { type: "deleteTask"; taskId: string }
-  | { type: "comment"; taskId: string; content: string };
+  | { type: "comment"; taskId: string; content: string }
+  | { type: "sendMessage"; to: string; body: string }
+  | { type: "markRead"; from: string };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const now = () => new Date().toISOString();
-const PALETTE = ["#c6f432", "#8b7bff", "#5cc8ff", "#ffb547", "#ff7a7a"];
+const PALETTE = ["#86efac", "#c4b5fd", "#fdba74", "#7dd3fc", "#f9a8d4"];
 
 export function roleIn(db: DB, teamId: string, userId: string | null): Role | null {
   return db.team_members.find((m) => m.team_id === teamId && m.user_id === userId)?.role ?? null;
+}
+/** You can only open a private chat with someone you share at least one team with. */
+export function sharesTeam(db: DB, a: string, b: string) {
+  if (a === b) return false;
+  const mine = new Set(db.team_members.filter((m) => m.user_id === a).map((m) => m.team_id));
+  return db.team_members.some((m) => m.user_id === b && mine.has(m.team_id));
 }
 const canManage = (role: Role | null) => role === "owner" || role === "admin";
 
@@ -84,7 +92,7 @@ function reducer(state: State, action: Action): State {
     case "updateProfile":
       return {
         ...state,
-        db: { ...db, profiles: db.profiles.map((p) => (p.id === me ? { ...p, username: action.username, faculty: action.faculty, color: action.color } : p)) },
+        db: { ...db, profiles: db.profiles.map((p) => (p.id === me ? { ...p, username: action.username, title: action.title || undefined, color: action.color } : p)) },
       };
 
     case "createTeam": {
@@ -153,6 +161,20 @@ function reducer(state: State, action: Action): State {
       const next = { ...db, comments: [...db.comments, { id: uid(), task_id: task.id, user_id: me, content: action.content, created_at: now() }] };
       return { ...state, db: log(next, teamId, me, "commented", task.title) };
     }
+
+    // Private messages are not written to the team activity log: they are not team business.
+    case "sendMessage": {
+      const body = action.body.trim();
+      if (!body || body.length > 2000 || !sharesTeam(db, me, action.to)) return state;
+      const msg = { id: uid(), sender_id: me, recipient_id: action.to, body, created_at: now(), read_at: null };
+      return { ...state, db: { ...db, messages: [...db.messages, msg] } };
+    }
+
+    case "markRead": {
+      if (!db.messages.some((m) => m.sender_id === action.from && m.recipient_id === me && !m.read_at)) return state;
+      const t = now();
+      return { ...state, db: { ...db, messages: db.messages.map((m) => (m.sender_id === action.from && m.recipient_id === me && !m.read_at ? { ...m, read_at: t } : m)) } };
+    }
   }
   return state;
 }
@@ -165,11 +187,13 @@ interface Store {
   /** Teams the signed-in user belongs to — the same filter RLS applies server-side. */
   myTeamIds: string[];
   roleIn: (teamId: string) => Role | null;
+  /** Unread private messages sent to me. */
+  unreadCount: number;
 }
 
 const StoreContext = createContext<Store | null>(null);
 
-const EMPTY_DB: DB = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], activity_logs: [] };
+const EMPTY_DB: DB = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], activity_logs: [], messages: [] };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Start empty; the seed (which depends on "today") is created in the browser only.
@@ -193,10 +217,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => state.db.team_members.filter((m) => m.user_id === state.userId).map((m) => m.team_id),
     [state.db.team_members, state.userId],
   );
+  const unreadCount = state.db.messages.filter((m) => m.recipient_id === state.userId && !m.read_at).length;
   const role = useCallback((teamId: string) => roleIn(state.db, teamId, state.userId), [state.db, state.userId]);
 
   return (
-    <StoreContext.Provider value={{ db: state.db, me, hydrated: state.hydrated, dispatch, myTeamIds, roleIn: role }}>
+    <StoreContext.Provider value={{ db: state.db, me, hydrated: state.hydrated, dispatch, myTeamIds, roleIn: role, unreadCount }}>
       {children}
     </StoreContext.Provider>
   );

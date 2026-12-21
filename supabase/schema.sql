@@ -15,7 +15,7 @@ create table profiles (
   username   text not null check (char_length(username) between 2 and 30),
   email      text not null unique,
   avatar_url text,
-  faculty    text,
+  title      text check (char_length(title) <= 40), -- position in the crew, e.g. 'Developer'
   created_at timestamptz not null default now()
 );
 
@@ -75,6 +75,18 @@ create table activity_logs (
   created_at timestamptz not null default now()
 );
 
+-- Private one-to-one chat. Not tied to a team, but you can only start one
+-- with someone you share a team with (enforced in the insert policy).
+create table direct_messages (
+  id           uuid primary key default gen_random_uuid(),
+  sender_id    uuid not null references profiles (id) on delete cascade,
+  recipient_id uuid not null references profiles (id) on delete cascade,
+  body         text not null check (char_length(body) between 1 and 2000),
+  created_at   timestamptz not null default now(),
+  read_at      timestamptz,
+  check (sender_id <> recipient_id)
+);
+
 -- Indexes for the queries the app actually runs
 create index on team_members (user_id);
 create index on projects (team_id);
@@ -82,6 +94,8 @@ create index on tasks (project_id, status);
 create index on tasks (assignee_id, due_date);
 create index on comments (task_id);
 create index on activity_logs (team_id, created_at desc);
+create index on direct_messages (sender_id, recipient_id, created_at);
+create index on direct_messages (recipient_id) where read_at is null; -- unread badge
 
 -- ---------- Helper functions (security definer avoids RLS recursion) ----------
 create or replace function is_member(t uuid) returns boolean
@@ -104,6 +118,14 @@ language sql stable security definer set search_path = public as $$
   select p.team_id from tasks t join projects p on p.id = t.project_id where t.id = k;
 $$;
 
+create or replace function shares_team(other uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from team_members a join team_members b on a.team_id = b.team_id
+    where a.user_id = auth.uid() and b.user_id = other
+  );
+$$;
+
 -- ---------- Row Level Security ----------
 alter table profiles      enable row level security;
 alter table teams         enable row level security;
@@ -112,6 +134,7 @@ alter table projects      enable row level security;
 alter table tasks         enable row level security;
 alter table comments      enable row level security;
 alter table activity_logs enable row level security;
+alter table direct_messages enable row level security;
 
 -- profiles: anyone signed in can look people up (needed for invites); only edit yourself
 create policy "profiles read"   on profiles for select to authenticated using (true);
@@ -149,3 +172,11 @@ create policy "comments insert" on comments for insert to authenticated with che
 -- activity_logs: members read; written as yourself
 create policy "activity read"   on activity_logs for select to authenticated using (is_member(team_id));
 create policy "activity insert" on activity_logs for insert to authenticated with check (actor_id = auth.uid() and is_member(team_id));
+
+-- direct_messages: only the two people in the conversation can read it (team owners/admins cannot);
+-- send as yourself to someone you share a team with; the recipient may only set read_at.
+create policy "dm read"   on direct_messages for select to authenticated using (auth.uid() in (sender_id, recipient_id));
+create policy "dm insert" on direct_messages for insert to authenticated with check (sender_id = auth.uid() and shares_team(recipient_id));
+create policy "dm mark read" on direct_messages for update to authenticated using (recipient_id = auth.uid()) with check (recipient_id = auth.uid());
+revoke update on direct_messages from authenticated;
+grant update (read_at) on direct_messages to authenticated;

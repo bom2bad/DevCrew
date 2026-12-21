@@ -11,8 +11,7 @@ export interface Profile {
   username: string;
   email: string;
   color: string; // avatar colour (stands in for avatar_url in the demo)
-  faculty?: string;
-  title?: string; // e.g. "Developer"
+  title?: string; // position / role in the crew, e.g. "Developer"
 }
 
 export interface Team {
@@ -59,6 +58,16 @@ export interface Comment {
   created_at: string;
 }
 
+/** One-to-one private message. Only the sender and recipient can read it (see RLS in schema.sql). */
+export interface DirectMessage {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+}
+
 export type ActivityAction =
   | "created_team"
   | "joined_team"
@@ -86,6 +95,7 @@ export interface DB {
   tasks: Task[];
   comments: Comment[];
   activity_logs: ActivityLog[];
+  messages: DirectMessage[];
 }
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
@@ -108,6 +118,9 @@ export const PROJECT_STATUS_LABEL: Record<DerivedProjectStatus, string> = {
   in_progress: "กำลังดำเนินการ",
   done: "เสร็จสิ้น",
 };
+
+/** Suggestions for the free-text position field. */
+export const POSITION_SUGGESTIONS = ["Developer", "Frontend Developer", "Backend Developer", "Designer", "UX/UI Designer", "QA", "Data Analyst", "Project Manager", "Game Designer", "Content Creator"];
 
 export const ROLE_LABEL: Record<Role, string> = {
   owner: "เจ้าของทีม",

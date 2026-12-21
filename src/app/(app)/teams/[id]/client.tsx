@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, FolderPlus, Lock, UserPlus } from "lucide-react";
+import { ArrowLeft, FolderPlus, Lock, MessageCircle, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -116,8 +116,14 @@ export default function TeamDetailPage() {
                     <Avatar user={u} size={36} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{u.username}{u.id === me?.id && <span className="text-muted"> (คุณ)</span>}</p>
-                      <p className="truncate text-xs text-muted">{u.faculty ?? u.email}</p>
+                      <p className="truncate text-xs text-muted">{u.title ?? "ยังไม่ระบุตำแหน่ง"}</p>
                     </div>
+                    {u.id !== me?.id && (
+                      <Link href={`/chat?u=${u.id}`} aria-label={`ส่งข้อความถึง ${u.username}`} title="แชทส่วนตัว"
+                        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-brand/10 hover:text-brand-fg">
+                        <MessageCircle className="size-4" />
+                      </Link>
+                    )}
                     {myRole === "owner" && m.role !== "owner" ? (
                       <select aria-label={`บทบาทของ ${u.username}`} value={m.role}
                         onChange={(e) => { dispatch({ type: "setRole", teamId: id, userId: u.id, role: e.target.value as Role }); toast(`เปลี่ยนบทบาท ${u.username} แล้ว`); }}

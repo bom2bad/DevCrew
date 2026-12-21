@@ -67,7 +67,7 @@ function GlobalSearch() {
       ...projects.filter((p) => p.name.toLowerCase().includes(term))
         .map((p) => ({ id: p.id, kind: "โปรเจกต์", label: p.name, href: `/projects/${p.id}` })),
       ...db.profiles.filter((p) => memberIds.has(p.id) && p.username.toLowerCase().includes(term))
-        .map((p) => ({ id: p.id, kind: "สมาชิก", label: p.username, href: `/projects` })),
+        .map((p) => ({ id: p.id, kind: "สมาชิก", label: p.username, href: `/chat?u=${p.id}` })),
     ].slice(0, 8);
   }, [q, db, myTeamIds]);
 
@@ -123,6 +123,14 @@ function Notifications() {
   const items = db.tasks
     .filter((t) => pIds.includes(t.project_id) && t.assignee_id === me?.id && t.status !== "done" && daysUntil(t.due_date) <= 1)
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
+  // Unread private messages, one row per sender.
+  const unread = db.messages.filter((m) => m.recipient_id === me?.id && !m.read_at);
+  const senders = [...new Set(unread.map((m) => m.sender_id))].map((id) => ({
+    user: db.profiles.find((p) => p.id === id)!,
+    count: unread.filter((m) => m.sender_id === id).length,
+    last: unread.filter((m) => m.sender_id === id).at(-1)!,
+  }));
+  const total = items.length + unread.length;
 
   useEffect(() => {
     if (!open) return;
@@ -135,12 +143,12 @@ function Notifications() {
 
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`การแจ้งเตือน ${items.length} รายการ`}
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`การแจ้งเตือน ${total} รายการ`}
         className="relative grid size-11 cursor-pointer place-items-center rounded-xl border border-line bg-panel text-muted transition hover:text-text">
         <Bell className="size-[18px]" />
-        {items.length > 0 && (
-          <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute right-2 top-2 grid size-4 place-items-center rounded-full bg-danger text-[10px] font-bold text-white">
-            {items.length}
+        {total > 0 && (
+          <motion.span key={total} initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white">
+            {total > 9 ? "9+" : total}
           </motion.span>
         )}
       </button>
@@ -148,6 +156,21 @@ function Notifications() {
         {open && (
           <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.15 }}
             className="absolute right-0 top-[calc(100%+8px)] z-40 w-80 origin-top-right rounded-2xl border border-line bg-panel p-2 shadow-2xl shadow-black/40">
+            {senders.length > 0 && (
+              <>
+                <p className="px-3 pb-1 pt-2 text-sm font-semibold">ข้อความใหม่</p>
+                {senders.map((s) => (
+                  <Link key={s.user.id} href={`/chat?u=${s.user.id}`} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-panel-2">
+                    <Avatar user={s.user} size={30} />
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="block font-medium">{s.user.username} <span className="text-xs font-normal text-muted">· {s.count} ข้อความ</span></span>
+                      <span className="block truncate text-xs text-muted">{s.last.body}</span>
+                    </span>
+                  </Link>
+                ))}
+                <div className="mx-3 my-1 h-px bg-line" />
+              </>
+            )}
             <p className="px-3 pb-1 pt-2 text-sm font-semibold">งานของคุณที่ใกล้กำหนดส่ง</p>
             {items.length ? items.map((t) => (
               <Link key={t.id} href={`/board?task=${t.id}`} onClick={() => setOpen(false)} className="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-panel-2">
