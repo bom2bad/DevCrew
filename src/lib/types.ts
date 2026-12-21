@@ -12,6 +12,7 @@ export interface Profile {
   email: string;
   color: string; // avatar colour (stands in for avatar_url in the demo)
   faculty?: string;
+  title?: string; // e.g. "Developer"
 }
 
 export interface Team {
@@ -88,16 +89,24 @@ export interface DB {
 }
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
-  todo: "ต้องทำ",
-  doing: "กำลังทำ",
+  todo: "รอดำเนินการ",
+  doing: "กำลังดำเนินการ",
   review: "รอตรวจ",
-  done: "เสร็จแล้ว",
+  done: "เสร็จสิ้น",
 };
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
   low: "ต่ำ",
-  medium: "กลาง",
-  high: "สูง",
+  medium: "ปานกลาง",
+  high: "ด่วน",
+};
+
+/** Project status shown in the UI is derived from its tasks, so it can never drift out of sync. */
+export type DerivedProjectStatus = "not_started" | "in_progress" | "done";
+export const PROJECT_STATUS_LABEL: Record<DerivedProjectStatus, string> = {
+  not_started: "ยังไม่เริ่ม",
+  in_progress: "กำลังดำเนินการ",
+  done: "เสร็จสิ้น",
 };
 
 export const ROLE_LABEL: Record<Role, string> = {

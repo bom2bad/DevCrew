@@ -12,7 +12,7 @@ import type { ActivityAction, DB, Priority, Role, Task, TaskStatus } from "./typ
   - Persisted to localStorage so the demo survives refreshes without a server.
 */
 
-const STORAGE_KEY = "campuscrew:v1";
+const STORAGE_KEY = "campuscrew:v2"; // bumped when the seed data shape changes
 
 interface State {
   db: DB;
@@ -31,7 +31,7 @@ type Action =
   | { type: "inviteMember"; teamId: string; email: string }
   | { type: "setRole"; teamId: string; userId: string; role: Role }
   | { type: "createProject"; teamId: string; name: string; description: string; deadline: string }
-  | { type: "createTask"; projectId: string; title: string; description: string; priority: Priority; due_date: string; assignee_id: string | null }
+  | { type: "createTask"; projectId: string; title: string; description: string; priority: Priority; due_date: string; assignee_id: string | null; status?: TaskStatus }
   | { type: "moveTask"; taskId: string; status: TaskStatus }
   | { type: "updateTask"; taskId: string; patch: Partial<Pick<Task, "assignee_id" | "priority" | "due_date" | "title" | "description">> }
   | { type: "deleteTask"; taskId: string }
@@ -113,7 +113,7 @@ function reducer(state: State, action: Action): State {
 
     case "createProject": {
       if (!canManage(roleIn(db, action.teamId, me))) return state;
-      const project = { id: uid(), team_id: action.teamId, name: action.name, description: action.description, status: "active" as const, deadline: new Date(action.deadline).toISOString() };
+      const project = { id: uid(), team_id: action.teamId, name: action.name, description: action.description, status: "active" as const, deadline: new Date(action.deadline + "T12:00:00").toISOString() };
       return { ...state, db: log({ ...db, projects: [...db.projects, project] }, action.teamId, me, "created_project", project.name) };
     }
 
@@ -122,7 +122,7 @@ function reducer(state: State, action: Action): State {
       if (!project || !roleIn(db, project.team_id, me)) return state;
       const task: Task = {
         id: uid(), project_id: action.projectId, assignee_id: action.assignee_id, title: action.title, description: action.description,
-        status: "todo", priority: action.priority, due_date: new Date(action.due_date).toISOString(), created_at: now(),
+        status: action.status ?? "todo", priority: action.priority, due_date: new Date(action.due_date + "T12:00:00").toISOString(), created_at: now(),
       };
       return { ...state, db: log({ ...db, tasks: [...db.tasks, task] }, project.team_id, me, "created_task", task.title) };
     }

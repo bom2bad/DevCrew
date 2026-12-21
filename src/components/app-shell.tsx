@@ -1,37 +1,30 @@
 "use client";
 
 import { motion } from "motion/react";
-import { CalendarDays, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
+import { CalendarDays, Crown, Folder, House, LogOut, SquareKanban, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { Logo } from "./brand";
+import { useToast } from "./providers";
+import { Topbar } from "./topbar";
 import { Avatar } from "./ui";
 
 const NAV = [
-  { href: "/dashboard", label: "ภาพรวม", icon: LayoutDashboard },
-  { href: "/teams", label: "ทีมของฉัน", icon: Users },
+  { href: "/dashboard", label: "หน้าหลัก", icon: House },
+  { href: "/board", label: "กระดานงาน", icon: SquareKanban },
+  { href: "/projects", label: "โปรเจกต์", icon: Folder, also: ["/teams"] },
   { href: "/calendar", label: "ปฏิทิน", icon: CalendarDays },
-  { href: "/settings", label: "ตั้งค่า", icon: Settings },
+  { href: "/activity", label: "กิจกรรมล่าสุด", icon: Zap },
 ];
 
-export function Logo({ className }: { className?: string }) {
-  return (
-    <Link href="/" className={cn("flex items-center gap-2 font-[family-name:var(--font-display)] text-lg font-bold", className)}>
-      {/* Three overlapping circles = a crew */}
-      <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
-        <circle cx="11" cy="13" r="7" fill="#8b7bff" />
-        <circle cx="21" cy="13" r="7" fill="#c6f432" style={{ mixBlendMode: "screen" }} />
-        <circle cx="16" cy="21" r="7" fill="#5cc8ff" style={{ mixBlendMode: "screen" }} opacity="0.85" />
-      </svg>
-      CampusCrew
-    </Link>
-  );
-}
+export { Logo };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { me, hydrated, dispatch } = useStore();
+  const { db, me, hydrated, dispatch } = useStore();
+  const toast = useToast();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -43,67 +36,83 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!hydrated || !me) {
     return (
       <div className="grid min-h-screen place-items-center" aria-busy="true">
-        <motion.div className="size-10 rounded-full border-2 border-line border-t-lime" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }} />
+        <motion.div className="size-10 rounded-full border-2 border-line border-t-brand" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }} />
       </div>
     );
   }
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/") || (href === "/teams" && pathname.startsWith("/projects"));
+  const isActive = (n: (typeof NAV)[number]) =>
+    [n.href, ...(n.also ?? [])].some((h) => pathname === h || pathname.startsWith(h + "/"));
+  const myTeam = db.team_members.find((m) => m.user_id === me.id && m.role === "owner") ?? db.team_members.find((m) => m.user_id === me.id);
+  const teamName = db.teams.find((t) => t.id === myTeam?.team_id)?.name;
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-panel/60 px-4 py-6 lg:flex">
-        <Logo className="px-3" />
-        <nav className="mt-10 flex flex-col gap-1" aria-label="เมนูหลัก">
-          {NAV.map(({ href, label, icon: Icon }) => {
-            const active = isActive(href);
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line bg-sidebar px-3.5 py-6 lg:flex">
+        <Logo className="px-2.5" />
+        <nav className="mt-8 flex flex-col gap-1" aria-label="เมนูหลัก">
+          {NAV.map((n) => {
+            const active = isActive(n);
+            const Icon = n.icon;
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined}
-                className={cn("relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors", active ? "text-ink" : "text-muted hover:text-text")}>
-                {active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl bg-lime" />}
-                <Icon className="relative size-5" aria-hidden />
-                <span className="relative">{label}</span>
+              <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}
+                className={cn("relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors", active ? "font-semibold text-brand-fg" : "text-muted hover:bg-panel hover:text-text")}>
+                {active && (
+                  <motion.span layoutId="nav-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-xl border border-brand/35 bg-gradient-to-r from-brand/18 to-brand/5" />
+                )}
+                <Icon className="relative size-[18px]" aria-hidden />
+                <span className="relative">{n.label}</span>
               </Link>
             );
           })}
         </nav>
-        <div className="mt-auto flex items-center gap-3 rounded-2xl border border-line bg-panel p-3">
-          <Avatar user={me} size={36} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{me.username}</p>
-            <p className="truncate text-xs text-muted">{me.email}</p>
+
+        <div className="mt-auto flex flex-col gap-3">
+          <div className="rounded-2xl border border-brand/25 bg-gradient-to-b from-brand/10 to-transparent p-4">
+            <p className="flex items-center gap-2 font-semibold"><Crown className="size-4 text-warn" aria-hidden />CampusCrew Pro</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">ทีมไม่จำกัดจำนวน พื้นที่ไฟล์มากขึ้น และรายงานความคืบหน้าอัตโนมัติ</p>
+            <button onClick={() => toast("แพ็กเกจ Pro เปิดให้ใช้เร็วๆ นี้")} className="btn-glow mt-3 min-h-10 w-full cursor-pointer rounded-xl bg-brand text-sm font-semibold text-[#0c1a12] transition hover:brightness-110 active:scale-[0.98]">
+              ดูแพ็กเกจ Pro
+            </button>
           </div>
-          <button onClick={() => { dispatch({ type: "logout" }); router.push("/"); }} aria-label="ออกจากระบบ"
-            className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-panel-2 hover:text-coral">
-            <LogOut className="size-4" />
-          </button>
+          <div className="flex items-center gap-1 rounded-2xl border border-line bg-panel p-2.5">
+            <Link href="/settings" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-0.5 transition hover:opacity-90" aria-label="ตั้งค่าบัญชี">
+              <Avatar user={me} size={36} />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">{me.username}</span>
+                <span className="block truncate text-xs text-muted">{me.title ?? "สมาชิก"}{teamName && ` · ${teamName}`}</span>
+              </span>
+            </Link>
+            <button onClick={() => { dispatch({ type: "logout" }); router.push("/"); }} aria-label="ออกจากระบบ"
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-panel-2 hover:text-danger-fg">
+              <LogOut className="size-4" />
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-ink/85 px-5 py-3 backdrop-blur lg:hidden">
-        <Logo />
-        <Avatar user={me} size={32} />
-      </header>
+      <div className="min-w-0">
+        <Topbar />
+        <main className="mx-auto w-full max-w-[1240px] px-4 pb-28 pt-2 sm:px-6 lg:px-8 lg:pb-10">
+          <motion.div key={pathname} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+            {children}
+          </motion.div>
+        </main>
+      </div>
 
-      <main className="mx-auto w-full min-w-0 max-w-6xl px-5 pb-28 pt-8 sm:px-8 lg:pb-12 lg:pt-10">
-        {/* Keyed by path so each page gets a soft enter transition */}
-        <motion.div key={pathname} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
-          {children}
-        </motion.div>
-      </main>
-
-      {/* Mobile bottom nav (≤ 5 items, thumb reachable) */}
-      <nav aria-label="เมนูหลัก" className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-4 rounded-2xl border border-line bg-panel/95 p-1.5 shadow-2xl shadow-black/40 backdrop-blur lg:hidden">
-        {NAV.map(({ href, label, icon: Icon }) => {
-          const active = isActive(href);
+      {/* Mobile bottom nav */}
+      <nav aria-label="เมนูหลัก" className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-5 rounded-2xl border border-line bg-panel/95 p-1.5 shadow-2xl shadow-black/40 backdrop-blur lg:hidden">
+        {NAV.map((n) => {
+          const active = isActive(n);
+          const Icon = n.icon;
           return (
-            <Link key={href} href={href} aria-current={active ? "page" : undefined}
-              className={cn("relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium", active ? "text-ink" : "text-muted")}>
-              {active && <motion.span layoutId="mnav-pill" className="absolute inset-0 rounded-xl bg-lime" />}
+            <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}
+              className={cn("relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium", active ? "text-brand-fg" : "text-muted")}>
+              {active && <motion.span layoutId="mnav-pill" className="absolute inset-0 rounded-xl border border-brand/30 bg-brand/12" />}
               <Icon className="relative size-5" aria-hidden />
-              <span className="relative">{label}</span>
+              <span className="relative truncate">{n.label}</span>
             </Link>
           );
         })}

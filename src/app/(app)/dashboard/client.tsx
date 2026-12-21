@@ -1,138 +1,155 @@
 "use client";
 
-import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { ArrowUpRight, CircleCheck, Clock, FolderKanban, Timer } from "lucide-react";
+import { motion } from "motion/react";
+import { CalendarDays, CircleCheck, Clock3, Folder, LayoutGrid, SquareKanban, Users, Zap } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useState } from "react";
 import { ActivityFeed } from "@/components/activity-feed";
-import { Avatar, PageHeader, Progress } from "@/components/ui";
+import { Mascot } from "@/components/brand";
+import { KanbanBoard } from "@/components/kanban";
+import { TaskDrawer } from "@/components/task-drawer";
+import { AddTaskModal } from "@/components/task-form";
+import { Button, Panel, PanelTitle } from "@/components/ui";
+import { MonthCalendar, ProjectCard, StatCard, useCalendarItems } from "@/components/widgets";
 import { useStore } from "@/lib/store";
-import { STATUS_LABEL } from "@/lib/types";
-import { cn, daysUntil, dueLabel, dueTone, formatDate } from "@/lib/utils";
+import type { TaskStatus } from "@/lib/types";
+import { daysUntil, dueShort, greeting, sameDay } from "@/lib/utils";
 
-function CountUp({ to }: { to: number }) {
-  const v = useMotionValue(0);
-  const rounded = useTransform(v, (n) => Math.round(n));
-  useEffect(() => {
-    const c = animate(v, to, { duration: 0.8, ease: [0.22, 1, 0.36, 1] });
-    return () => c.stop();
-  }, [to, v]);
-  return <motion.span>{rounded}</motion.span>;
+/** Cumulative count of `dates` at 8 points across the last 28 days — feeds the sparklines. */
+function series(dates: string[]) {
+  return Array.from({ length: 8 }, (_, i) => {
+    const cutoff = Date.now() - (7 - i) * 4 * 86_400_000;
+    return dates.filter((d) => new Date(d).getTime() <= cutoff).length;
+  });
 }
 
-const TONE = {
-  late: "bg-coral/15 text-coral",
-  soon: "bg-amber/15 text-amber",
-  ok: "bg-panel-2 text-muted",
-  done: "bg-lime/15 text-lime",
-};
+// One orchestrated entrance for the page: sections rise in sequence, once.
+const container = { hidden: {}, show: { transition: { staggerChildren: 0.07 } } };
+const item = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const } } };
 
-// One orchestrated entrance for the whole page: children rise in sequence once.
-const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
-const item = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const } } };
-
-export default function DashboardPage() {
+function Dashboard() {
   const { db, me, myTeamIds } = useStore();
+  const router = useRouter();
+  const params = useSearchParams();
+  const calItems = useCalendarItems();
+  const [selectedDay, setSelectedDay] = useState(() => new Date());
+  const [adding, setAdding] = useState<TaskStatus | null>(null);
+
+  const openTask = params.get("task");
+  const setOpenTask = useCallback((id: string | null) => router.replace(id ? `/dashboard?task=${id}` : "/dashboard", { scroll: false }), [router]);
+
+  const teams = db.teams.filter((t) => myTeamIds.includes(t.id));
   const projects = db.projects.filter((p) => myTeamIds.includes(p.team_id));
-  const projectIds = projects.map((p) => p.id);
-  const tasks = db.tasks.filter((t) => projectIds.includes(t.project_id));
+  const tasks = db.tasks.filter((t) => projects.some((p) => p.id === t.project_id));
+  const open = tasks.filter((t) => t.status !== "done");
+  const dueToday = open.filter((t) => daysUntil(t.due_date) === 0).length;
+  const inReview = tasks.filter((t) => t.status === "review").length;
+  const next = open.filter((t) => t.assignee_id === me?.id).sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
+  const newTeams = teams.filter((t) => daysUntil(t.created_at) >= -30).length;
 
-  const done = tasks.filter((t) => t.status === "done").length;
-  const doing = tasks.filter((t) => t.status === "doing" || t.status === "review").length;
-  const dueSoon = tasks.filter((t) => t.status !== "done" && daysUntil(t.due_date) <= 2).length;
-
-  const myNext = tasks
-    .filter((t) => t.assignee_id === me?.id && t.status !== "done")
-    .sort((a, b) => a.due_date.localeCompare(b.due_date))
-    .slice(0, 5);
-
-  const stats = [
-    { label: "โปรเจกต์ทั้งหมด", value: projects.length, icon: FolderKanban, color: "text-violet" },
-    { label: "งานเสร็จแล้ว", value: done, icon: CircleCheck, color: "text-lime" },
-    { label: "กำลังดำเนินการ", value: doing, icon: Timer, color: "text-sky" },
-    { label: "ใกล้ถึง/เลยกำหนด", value: dueSoon, icon: Clock, color: "text-amber" },
-  ];
+  const dayItems = calItems.filter((it) => sameDay(new Date(it.date), selectedDay));
+  const isToday = sameDay(selectedDay, new Date());
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show">
-      <motion.div variants={item}>
-        <PageHeader title={`สวัสดี ${me?.username}`} sub={`คุณมี ${myNext.length} งานที่ต้องทำ · ${dueSoon} งานในทีมใกล้ถึงกำหนด`} />
+    <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-5">
+      {/* Hero */}
+      <motion.section variants={item} className="hero-glow relative overflow-hidden rounded-2xl border border-line px-6 py-7 sm:px-8">
+        <div className="relative z-10 max-w-xl">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-[2.1rem]">{greeting()}, {me?.username}</h1>
+          <p className="mt-1.5 text-muted">วันนี้มี {dueToday} งานถึงกำหนดส่ง และ {inReview} งานรอตรวจ</p>
+          {next ? (
+            <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl border border-line bg-base/50 px-4 py-3 backdrop-blur sm:w-fit">
+              <span className="relative flex size-2.5" aria-hidden>
+                <span className="absolute inset-0 animate-ping rounded-full bg-danger/70 motion-reduce:hidden" />
+                <span className="relative size-2.5 rounded-full bg-danger" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs text-muted">งานที่ใกล้กำหนดที่สุด · {dueShort(next.due_date)}</p>
+                <p className="font-semibold">{next.title}</p>
+              </div>
+              <Button size="sm" onClick={() => setOpenTask(next.id)} className="sm:ml-6">ไปที่งาน</Button>
+            </div>
+          ) : (
+            <p className="mt-5 text-sm text-brand-fg">ไม่มีงานค้างของคุณแล้ว</p>
+          )}
+        </div>
+        <motion.div className="pointer-events-none absolute -bottom-2 right-4 hidden w-56 md:block lg:w-60"
+          animate={{ y: [0, -6, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}>
+          <Mascot />
+        </motion.div>
+      </motion.section>
+
+      {/* Stats */}
+      <motion.div variants={item} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatCard icon={<Users />} tint="bg-brand/12 text-brand-fg" value={teams.length} delta={newTeams ? `+${newTeams} เดือนนี้` : undefined} label="ทีมที่เข้าร่วม"
+          spark={series(teams.map((t) => t.created_at))} sparkColor="var(--brand)" />
+        <StatCard icon={<Folder />} tint="bg-accent/15 text-accent-fg" value={projects.length} label="โปรเจกต์ทั้งหมด"
+          spark={series(projects.map((p) => tasks.filter((t) => t.project_id === p.id).map((t) => t.created_at).sort()[0] ?? p.deadline))} sparkColor="var(--accent)" />
+        <StatCard icon={<CircleCheck />} tint="bg-brand/12 text-brand-fg" value={tasks.length - open.length} label="งานที่เสร็จแล้ว"
+          spark={series(tasks.filter((t) => t.status === "done").map((t) => t.due_date))} sparkColor="var(--brand)" />
+        <StatCard icon={<Clock3 />} tint="bg-warn/15 text-warn-fg" value={tasks.filter((t) => t.status === "doing").length} label="งานที่กำลังทำ"
+          spark={series(tasks.filter((t) => t.status === "doing" || t.status === "review").map((t) => t.created_at))} sparkColor="var(--warn)" />
       </motion.div>
 
-      {/* Stats: one compact strip, not four floating cards */}
-      <motion.dl variants={item} className="grid grid-cols-2 overflow-hidden rounded-2xl border border-line bg-panel md:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon, color }, i) => (
-          <div key={label} className={cn("flex flex-col gap-1 p-5", i > 0 && "md:border-l", i % 2 === 1 && "border-l", i >= 2 && "border-t md:border-t-0", "border-line")}>
-            <dt className="flex items-center gap-2 text-sm text-muted"><Icon className={cn("size-4", color)} aria-hidden />{label}</dt>
-            <dd className="font-[family-name:var(--font-display)] text-4xl font-bold"><CountUp to={value} /></dd>
-          </div>
-        ))}
-      </motion.dl>
+      {/* Board */}
+      <motion.div variants={item}>
+        <Panel aria-labelledby="board-h">
+          <PanelTitle id="board-h" icon={<SquareKanban />} right={`${open.length} งานที่ยังเปิดอยู่`}>กระดานงาน</PanelTitle>
+          <KanbanBoard tasks={tasks} onOpen={setOpenTask} onAdd={setAdding} />
+          <p className="mt-4 text-xs text-muted">ลากการ์ดไปคอลัมน์อื่นได้ หรือกดปุ่ม ⋮ บนการ์ดเพื่อย้ายสถานะ</p>
+        </Panel>
+      </motion.div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-        <div className="flex flex-col gap-8">
-          {/* My next tasks — the thing a student opens the app for */}
-          <motion.section variants={item} aria-labelledby="next-h">
-            <h2 id="next-h" className="mb-4 text-xl font-semibold">งานถัดไปของฉัน</h2>
-            {myNext.length ? (
-              <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-panel">
-                {myNext.map((t) => {
-                  const p = projects.find((x) => x.id === t.project_id)!;
-                  const tone = dueTone(t.due_date);
-                  return (
-                    <li key={t.id}>
-                      <Link href={`/projects/${p.id}?task=${t.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-panel-2">
-                        <span className={cn("w-1 self-stretch rounded-full", tone === "late" ? "bg-coral" : tone === "soon" ? "bg-amber" : "bg-line")} aria-hidden />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium">{t.title}</p>
-                          <p className="truncate text-sm text-muted">{p.name} · {STATUS_LABEL[t.status]}</p>
-                        </div>
-                        <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-medium", TONE[tone])}>{dueLabel(t.due_date)}</span>
-                        <ArrowUpRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-lime" aria-hidden />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="rounded-2xl border border-dashed border-line p-6 text-sm text-muted">ไม่มีงานค้างแล้ว งานใหม่ที่ทีมมอบหมายให้จะขึ้นที่นี่</p>
-            )}
-          </motion.section>
-
-          {/* Project progress */}
-          <motion.section variants={item} aria-labelledby="prog-h">
-            <h2 id="prog-h" className="mb-4 text-xl font-semibold">ความคืบหน้าโปรเจกต์</h2>
-            <div className="flex flex-col gap-3">
-              {projects.map((p) => {
-                const pt = tasks.filter((t) => t.project_id === p.id);
-                const pct = pt.length ? (pt.filter((t) => t.status === "done").length / pt.length) * 100 : 0;
-                const team = db.teams.find((t) => t.id === p.team_id);
-                const members = db.team_members.filter((m) => m.team_id === p.team_id).map((m) => db.profiles.find((x) => x.id === m.user_id)!);
-                return (
-                  <Link key={p.id} href={`/projects/${p.id}`} className="group rounded-2xl border border-line bg-panel p-5 transition-colors hover:border-violet/60">
-                    <div className="mb-3 flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold group-hover:text-lime">{p.name}</p>
-                        <p className="text-sm text-muted">{team?.name} · ส่ง {formatDate(p.deadline)}</p>
-                      </div>
-                      <div className="flex -space-x-2">{members.slice(0, 3).map((m) => <Avatar key={m.id} user={m} size={26} />)}</div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1"><Progress value={pct} /></div>
-                      <span className="w-10 text-right text-sm font-semibold tabular-nums">{Math.round(pct)}%</span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </motion.section>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <motion.div variants={item}>
+            <Panel aria-labelledby="proj-h">
+              <PanelTitle id="proj-h" icon={<LayoutGrid />} right={<Link href="/projects" className="hover:text-text">ความคืบหน้าคิดจากงานที่เสร็จในกระดาน</Link>}>โปรเจกต์ของฉัน</PanelTitle>
+              <div className="grid gap-3 md:grid-cols-3">
+                {projects.slice(0, 3).map((p) => <ProjectCard key={p.id} project={p} />)}
+              </div>
+            </Panel>
+          </motion.div>
+          <motion.div variants={item}>
+            <Panel aria-labelledby="act-h">
+              <PanelTitle id="act-h" icon={<Zap />} right={<Link href="/activity" className="hover:text-text">ดูทั้งหมด</Link>}>กิจกรรมล่าสุด</PanelTitle>
+              <ActivityFeed teamIds={myTeamIds} limit={4} />
+            </Panel>
+          </motion.div>
         </div>
 
-        <motion.section variants={item} aria-labelledby="act-h" className="h-fit rounded-2xl border border-line bg-panel p-6 lg:sticky lg:top-10">
-          <h2 id="act-h" className="mb-5 text-xl font-semibold">ความเคลื่อนไหวล่าสุด</h2>
-          <ActivityFeed teamIds={myTeamIds} />
-        </motion.section>
+        <motion.div variants={item}>
+          <Panel aria-labelledby="cal-h" className="h-full">
+            <PanelTitle id="cal-h" icon={<CalendarDays />}>ปฏิทินกำหนดส่ง</PanelTitle>
+            <MonthCalendar items={calItems} selected={selectedDay} onSelect={setSelectedDay} />
+            <div className="mt-5 border-t border-line pt-4" aria-live="polite">
+              <p className="mb-2.5 text-sm font-semibold">
+                {isToday ? "กำหนดส่งวันนี้" : `กำหนดส่ง ${selectedDay.toLocaleDateString("th-TH", { day: "numeric", month: "short" })}`}
+              </p>
+              {dayItems.length ? (
+                <ul className="flex flex-col gap-2">
+                  {dayItems.map((it, i) => (
+                    <motion.li key={it.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+                      <Link href={it.href} className="flex items-center gap-2.5 rounded-lg bg-panel-2 px-3 py-2.5 text-sm transition hover:translate-x-0.5">
+                        <span className="size-2 shrink-0 rounded-full" style={{ background: it.color }} aria-hidden />
+                        <span className={it.done ? "text-muted line-through" : ""}>{it.title}</span>
+                      </Link>
+                    </motion.li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm text-muted">ไม่มีกำหนดส่งในวันนี้</p>}
+            </div>
+          </Panel>
+        </motion.div>
       </div>
+
+      <TaskDrawer taskId={openTask} onClose={() => setOpenTask(null)} />
+      <AddTaskModal open={adding !== null} status={adding ?? "todo"} onClose={() => setAdding(null)} />
     </motion.div>
   );
+}
+
+export default function DashboardPage() {
+  return <Suspense><Dashboard /></Suspense>;
 }

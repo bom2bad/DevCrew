@@ -37,8 +37,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   return (
     <div className="relative grid min-h-screen place-items-center overflow-hidden px-5 py-12">
-      <div className="bg-grid pointer-events-none absolute inset-0" aria-hidden />
-      <div className="pointer-events-none absolute -top-40 left-1/2 size-[520px] -translate-x-1/2 rounded-full bg-violet/20 blur-[120px]" aria-hidden />
+      <div className="pointer-events-none absolute inset-0 hero-glow opacity-60" aria-hidden />
+      <div className="pointer-events-none absolute -top-40 left-1/2 size-[520px] -translate-x-1/2 rounded-full bg-accent/20 blur-[120px]" aria-hidden />
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className="relative w-full max-w-md rounded-3xl border border-line bg-panel/90 p-8 shadow-2xl shadow-black/40 backdrop-blur">
         <Logo className="mb-8" />
@@ -58,7 +58,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             {(id, d) => <input id={id} type="password" autoComplete={isLogin ? "current-password" : "new-password"} aria-describedby={d} aria-invalid={!!errors.password} className={inputClass} value={form.password} onChange={set("password")} />}
           </Field>
           <Button type="submit" disabled={loading} className="mt-2">
-            {loading ? <motion.span className="size-4 rounded-full border-2 border-ink/30 border-t-ink" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.7, ease: "linear" }} /> : null}
+            {loading ? <motion.span className="size-4 rounded-full border-2 border-base/30 border-t-[#0c1a12]" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.7, ease: "linear" }} /> : null}
             {loading ? "กำลังเข้าสู่ระบบ…" : isLogin ? "เข้าสู่ระบบ" : "สร้างบัญชี"}
           </Button>
         </form>
@@ -72,7 +72,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
         <p className="mt-7 text-center text-sm text-muted">
           {isLogin ? "ยังไม่มีบัญชี? " : "มีบัญชีแล้ว? "}
-          <Link href={isLogin ? "/register" : "/login"} className="font-semibold text-lime underline-offset-4 hover:underline">{isLogin ? "สมัครสมาชิก" : "เข้าสู่ระบบ"}</Link>
+          <Link href={isLogin ? "/register" : "/login"} className="font-semibold text-brand-fg underline-offset-4 hover:underline">{isLogin ? "สมัครสมาชิก" : "เข้าสู่ระบบ"}</Link>
         </p>
       </motion.div>
     </div>

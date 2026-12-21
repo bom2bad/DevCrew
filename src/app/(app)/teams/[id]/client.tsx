@@ -29,7 +29,7 @@ export default function TeamDetailPage() {
   if (!team || !myRole) {
     return (
       <EmptyState icon={<Lock className="size-6" />} title="ไม่พบทีมนี้" text="ทีมอาจถูกลบ หรือคุณไม่ได้เป็นสมาชิก ขอให้เจ้าของทีมส่งคำเชิญมาที่อีเมลของคุณ"
-        action={<Link href="/teams" className="text-sm font-semibold text-lime underline-offset-4 hover:underline">กลับไปหน้าทีม</Link>} />
+        action={<Link href="/projects" className="text-sm font-semibold text-brand-fg underline-offset-4 hover:underline">กลับไปหน้าโปรเจกต์</Link>} />
     );
   }
 
@@ -64,7 +64,7 @@ export default function TeamDetailPage() {
 
   return (
     <>
-      <Link href="/teams" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-text"><ArrowLeft className="size-4" />ทีมทั้งหมด</Link>
+      <Link href="/projects" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-text"><ArrowLeft className="size-4" />โปรเจกต์และทีม</Link>
       <PageHeader title={team.name} sub={team.description}
         action={canManage && <Button onClick={() => setModal("project")}><FolderPlus className="size-4" />โปรเจกต์ใหม่</Button>} />
 
@@ -77,13 +77,13 @@ export default function TeamDetailPage() {
                 const tasks = db.tasks.filter((t) => t.project_id === p.id);
                 const pct = tasks.length ? (tasks.filter((t) => t.status === "done").length / tasks.length) * 100 : 0;
                 return (
-                  <Link key={p.id} href={`/projects/${p.id}`} className="group rounded-2xl border border-line bg-panel p-5 transition hover:border-violet/60">
+                  <Link key={p.id} href={`/projects/${p.id}`} className="group rounded-2xl border border-line bg-panel p-5 transition hover:border-accent/60">
                     <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="font-semibold group-hover:text-lime">{p.name}</h3>
+                      <h3 className="font-semibold group-hover:text-brand-fg">{p.name}</h3>
                       <span className="shrink-0 text-sm text-muted">ส่ง {formatDate(p.deadline)}</span>
                     </div>
                     <p className="mb-4 mt-1 text-sm text-muted">{p.description}</p>
-                    <div className="flex items-center gap-3"><div className="flex-1"><Progress value={pct} color="var(--color-violet)" /></div><span className="text-sm tabular-nums text-muted">{tasks.length} งาน</span></div>
+                    <div className="flex items-center gap-3"><div className="flex-1"><Progress value={pct} color="var(--accent)" /></div><span className="text-sm tabular-nums text-muted">{tasks.length} งาน</span></div>
                   </Link>
                 );
               })}
@@ -102,7 +102,7 @@ export default function TeamDetailPage() {
           <div className="mb-4 flex items-center justify-between">
             <h2 id="mem-h" className="text-xl font-semibold">สมาชิก <span className="text-muted">({members.length})</span></h2>
             {canManage && (
-              <button onClick={() => setModal("invite")} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-lime transition hover:bg-lime/10">
+              <button onClick={() => setModal("invite")} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-brand-fg transition hover:bg-brand/10">
                 <UserPlus className="size-4" />เชิญ
               </button>
             )}
@@ -121,7 +121,7 @@ export default function TeamDetailPage() {
                     {myRole === "owner" && m.role !== "owner" ? (
                       <select aria-label={`บทบาทของ ${u.username}`} value={m.role}
                         onChange={(e) => { dispatch({ type: "setRole", teamId: id, userId: u.id, role: e.target.value as Role }); toast(`เปลี่ยนบทบาท ${u.username} แล้ว`); }}
-                        className="min-h-9 cursor-pointer rounded-lg border border-line bg-ink px-2 text-xs">
+                        className="min-h-9 cursor-pointer rounded-lg border border-line bg-base px-2 text-xs">
                         <option value="admin">แอดมิน</option>
                         <option value="member">สมาชิก</option>
                       </select>

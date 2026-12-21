@@ -1,74 +1,123 @@
 @import "tailwindcss";
 
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
 /*
-  CampusCrew design tokens
-  Dark navy base, electric lime (primary action), violet (secondary / team identity).
-  Every text/background pair below meets WCAG AA (4.5:1) for body text.
+  CampusCrew design tokens — based on the reference mockup.
+  Near-black violet base, mint green for primary actions, violet as the secondary accent.
+  `*-fg` tokens are the text-safe version of each colour (≥ 4.5:1 on panels) and
+  switch to darker shades in light mode, while fills stay the same.
 */
-@theme {
-  --color-ink: #0e1330;
-  --color-panel: #151b3d;
-  --color-panel-2: #1c2350;
-  --color-line: #2a3266;
-  --color-text: #eef0ff;
-  --color-muted: #a3abd6;
-  --color-lime: #c6f432;
-  --color-lime-dim: #9fc322;
-  --color-violet: #8b7bff;
-  --color-violet-soft: #2c2766;
-  --color-amber: #ffb547;
-  --color-coral: #ff7a7a;
-  --color-sky: #5cc8ff;
+:root {
+  --base: #0f0d17;
+  --sidebar: #0c0a13;
+  --panel: #15121f;
+  --panel-2: #1c1829;
+  --line: #2a2439;
+  --text: #eceaf5;
+  --muted: #9b96b0;
 
-  --font-display: var(--font-bai), var(--font-plex), system-ui, sans-serif;
-  --font-sans: var(--font-plex), system-ui, sans-serif;
+  --brand: #3ddc84;
+  --brand-fg: #4ae38f;
+  --accent: #8b5cf6;
+  --accent-fg: #b39bff;
+  --warn: #f5b544;
+  --warn-fg: #f7c264;
+  --danger: #f0526b;
+  --danger-fg: #ff8196;
+  --info: #7dd3fc;
+  --info-fg: #93dcfd;
+  --pink: #f472b6;
+}
 
+[data-theme="light"] {
+  --base: #f5f3fa;
+  --sidebar: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f7f5fc;
+  --line: #e4dfef;
+  --text: #1b1728;
+  --muted: #625c78;
+
+  --brand-fg: #12803f;
+  --accent-fg: #6d3ae0;
+  --warn-fg: #a35c00;
+  --danger-fg: #c8233e;
+  --info-fg: #0369a1;
+}
+
+@theme inline {
+  --color-base: var(--base);
+  --color-sidebar: var(--sidebar);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-fg);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-warn: var(--warn);
+  --color-warn-fg: var(--warn-fg);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-info: var(--info);
+  --color-info-fg: var(--info-fg);
+  --color-pink: var(--pink);
+
+  --font-sans: var(--font-inter), var(--font-noto-thai), system-ui, sans-serif;
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
   color-scheme: dark;
 }
+html[data-theme="light"] {
+  color-scheme: light;
+}
 
 body {
-  background: var(--color-ink);
-  color: var(--color-text);
+  background: var(--base);
+  color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
-/* Visible keyboard focus everywhere */
 :focus-visible {
-  outline: 2px solid var(--color-lime);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 ::selection {
-  background: var(--color-lime);
-  color: var(--color-ink);
+  background: var(--brand);
+  color: #0f0d17;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-line) transparent;
+  scrollbar-color: var(--line) transparent;
 }
 
-/* Grid texture behind the landing hero */
-.bg-grid {
-  background-image:
-    linear-gradient(to right, rgb(42 50 102 / 0.45) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(42 50 102 / 0.45) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at 50% 30%, black 30%, transparent 75%);
+/* Hero card glow, as in the mockup */
+.hero-glow {
+  background:
+    radial-gradient(120% 140% at 85% 30%, rgb(139 92 246 / 0.35), transparent 55%),
+    radial-gradient(80% 120% at 0% 0%, rgb(139 92 246 / 0.12), transparent 60%),
+    var(--panel);
+}
+
+.btn-glow {
+  box-shadow: 0 0 0 1px rgb(61 220 132 / 0.4), 0 8px 24px -6px rgb(61 220 132 / 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

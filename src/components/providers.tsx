@@ -36,7 +36,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
                   exit={{ opacity: 0, y: 8, scale: 0.96 }}
                   className="flex items-center gap-2 rounded-full border border-line bg-panel-2 px-4 py-2 text-sm shadow-xl shadow-black/30"
                 >
-                  <CheckCircle2 className="size-4 text-lime" aria-hidden />
+                  <CheckCircle2 className="size-4 text-brand-fg" aria-hidden />
                   {t.text}
                 </motion.div>
               ))}

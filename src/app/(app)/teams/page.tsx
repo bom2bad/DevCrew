@@ -1,5 +1,4 @@
-// Client-only page (data comes from the browser store), so skip Next's
-// instant-navigation prerender validation for this segment.
+// The team list lives on the Projects page now; /teams shows the same view.
 export const instant = false;
 
-export { default } from "./client";
+export { default } from "../projects/client";

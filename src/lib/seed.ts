@@ -1,67 +1,76 @@
 import type { DB } from "./types";
 
 // Dates are generated relative to "today" so the demo always has
-// overdue, due-soon and future work no matter when it is opened.
+// overdue, due-today and future work no matter when it is opened.
 const day = (offset: number) => {
   const d = new Date();
   d.setHours(12, 0, 0, 0);
   d.setDate(d.getDate() + offset);
   return d.toISOString();
 };
-const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 export const DEMO_USER_ID = "u1";
 
 export function createSeed(): DB {
   return {
     profiles: [
-      { id: "u1", username: "ภูมิ", email: "phum@campus.ac.th", color: "#c6f432", faculty: "วิศวกรรมคอมพิวเตอร์" },
-      { id: "u2", username: "มายด์", email: "mind@campus.ac.th", color: "#8b7bff", faculty: "นิเทศศาสตร์" },
-      { id: "u3", username: "ต้นกล้า", email: "tonkla@campus.ac.th", color: "#5cc8ff", faculty: "วิทยาการคอมพิวเตอร์" },
-      { id: "u4", username: "แพรว", email: "praew@campus.ac.th", color: "#ffb547", faculty: "บริหารธุรกิจ" },
-      { id: "u5", username: "เจ", email: "jay@campus.ac.th", color: "#ff7a7a", faculty: "ศิลปกรรม" },
+      { id: "u1", username: "Bom", email: "bom@campus.ac.th", color: "#86efac", title: "Developer", faculty: "วิศวกรรมคอมพิวเตอร์" },
+      { id: "u2", username: "Mint", email: "mint@campus.ac.th", color: "#c4b5fd", title: "Designer", faculty: "ศิลปกรรม" },
+      { id: "u3", username: "Pond", email: "pond@campus.ac.th", color: "#fdba74", title: "QA", faculty: "วิทยาการคอมพิวเตอร์" },
+      { id: "u4", username: "Fah", email: "fah@campus.ac.th", color: "#7dd3fc", title: "Data Analyst", faculty: "สถิติ" },
+      { id: "u5", username: "Nan", email: "nan@campus.ac.th", color: "#f9a8d4", title: "Game Designer", faculty: "นิเทศศาสตร์" },
     ],
     teams: [
-      { id: "t1", name: "ทีมโปรเจกต์จบ CPE", description: "ระบบจองห้องแล็บด้วย QR สำหรับคณะวิศวะ", owner_id: "u1", created_at: ago(24 * 30) },
-      { id: "t2", name: "ชมรมดนตรีสากล", description: "จัดคอนเสิร์ตการกุศลปลายภาค", owner_id: "u2", created_at: ago(24 * 20) },
+      { id: "t1", name: "Dev Team", description: "ทีมพัฒนาเว็บ CampusCrew", owner_id: "u1", created_at: ago(60 * 24 * 45) },
+      { id: "t2", name: "Game Dev Club", description: "ชมรมพัฒนาเกม ส่งงานแข่ง Game Jam", owner_id: "u5", created_at: ago(60 * 24 * 40) },
+      { id: "t3", name: "Data Science Club", description: "ชมรมวิเคราะห์ข้อมูล", owner_id: "u4", created_at: ago(60 * 24 * 10) },
     ],
     team_members: [
       { id: "m1", team_id: "t1", user_id: "u1", role: "owner" },
-      { id: "m2", team_id: "t1", user_id: "u3", role: "admin" },
-      { id: "m3", team_id: "t1", user_id: "u5", role: "member" },
-      { id: "m4", team_id: "t2", user_id: "u2", role: "owner" },
-      { id: "m5", team_id: "t2", user_id: "u1", role: "member" },
-      { id: "m6", team_id: "t2", user_id: "u4", role: "admin" },
+      { id: "m2", team_id: "t1", user_id: "u2", role: "admin" },
+      { id: "m3", team_id: "t1", user_id: "u3", role: "member" },
+      { id: "m4", team_id: "t2", user_id: "u5", role: "owner" },
+      { id: "m5", team_id: "t2", user_id: "u1", role: "admin" },
+      { id: "m6", team_id: "t2", user_id: "u2", role: "member" },
+      { id: "m7", team_id: "t3", user_id: "u4", role: "owner" },
+      { id: "m8", team_id: "t3", user_id: "u1", role: "member" },
+      { id: "m9", team_id: "t3", user_id: "u5", role: "member" },
     ],
     projects: [
-      { id: "p1", team_id: "t1", name: "LabQR — ระบบจองห้องแล็บ", description: "เว็บจองห้องแล็บ สแกน QR เช็กอิน และแดชบอร์ดสำหรับเจ้าหน้าที่", status: "active", deadline: day(18) },
-      { id: "p2", team_id: "t1", name: "รายงานบทที่ 1–3", description: "เอกสารเสนออาจารย์ที่ปรึกษา", status: "active", deadline: day(6) },
-      { id: "p3", team_id: "t2", name: "Charity Night 2026", description: "คอนเสิร์ตการกุศล หอประชุมใหญ่", status: "active", deadline: day(25) },
+      { id: "p1", team_id: "t1", name: "CampusCrew Website", description: "เว็บไซต์สำหรับจัดการทีมและงานกลุ่มในมหาวิทยาลัย", status: "active", deadline: day(18) },
+      { id: "p2", team_id: "t2", name: "Game Jam 2026", description: "แข่งพัฒนาเกมให้เสร็จภายใน 48 ชั่วโมง", status: "done", deadline: day(-9) },
+      { id: "p3", team_id: "t3", name: "Data Analytics Dashboard", description: "วิเคราะห์ข้อมูลและแสดงผลเป็นรายงาน", status: "active", deadline: day(30) },
     ],
     tasks: [
-      { id: "k1", project_id: "p1", assignee_id: "u1", title: "ออกแบบ Database schema", description: "ตาราง rooms, bookings, check_ins พร้อม foreign key", status: "done", priority: "high", due_date: day(-5), created_at: ago(24 * 12) },
-      { id: "k2", project_id: "p1", assignee_id: "u3", title: "หน้า Login ด้วยอีเมลมหาวิทยาลัย", description: "จำกัดเฉพาะโดเมน @campus.ac.th", status: "review", priority: "high", due_date: day(1), created_at: ago(24 * 9) },
-      { id: "k3", project_id: "p1", assignee_id: "u5", title: "ออกแบบ UI หน้าจองห้อง", description: "Mobile first, เลือกวันและช่วงเวลา", status: "doing", priority: "medium", due_date: day(3), created_at: ago(24 * 7) },
-      { id: "k4", project_id: "p1", assignee_id: "u1", title: "API สร้างการจอง + ตรวจเวลาชน", description: "ป้องกันการจองซ้อนช่วงเวลาเดียวกัน", status: "doing", priority: "high", due_date: day(4), created_at: ago(24 * 6) },
-      { id: "k5", project_id: "p1", assignee_id: null, title: "สร้าง QR สำหรับเช็กอิน", description: "", status: "todo", priority: "medium", due_date: day(9), created_at: ago(24 * 3) },
-      { id: "k6", project_id: "p1", assignee_id: "u3", title: "เขียน E2E test ด้วย Playwright", description: "Flow: login → จอง → ยกเลิก", status: "todo", priority: "low", due_date: day(14), created_at: ago(24 * 2) },
-      { id: "k7", project_id: "p2", assignee_id: "u5", title: "บทที่ 1 ที่มาและความสำคัญ", description: "", status: "done", priority: "medium", due_date: day(-2), created_at: ago(24 * 10) },
-      { id: "k8", project_id: "p2", assignee_id: "u1", title: "บทที่ 2 ทฤษฎีที่เกี่ยวข้อง", description: "อ้างอิงอย่างน้อย 10 แหล่ง", status: "doing", priority: "high", due_date: day(2), created_at: ago(24 * 8) },
-      { id: "k9", project_id: "p2", assignee_id: "u3", title: "บทที่ 3 วิธีดำเนินงาน", description: "", status: "todo", priority: "high", due_date: day(-1), created_at: ago(24 * 5) },
-      { id: "k10", project_id: "p3", assignee_id: "u4", title: "ติดต่อสปอนเซอร์ 5 ราย", description: "", status: "doing", priority: "high", due_date: day(5), created_at: ago(24 * 6) },
-      { id: "k11", project_id: "p3", assignee_id: "u2", title: "ล็อกคิวซ้อมวง", description: "", status: "done", priority: "medium", due_date: day(-3), created_at: ago(24 * 9) },
-      { id: "k12", project_id: "p3", assignee_id: "u1", title: "ทำโปสเตอร์โปรโมต", description: "ขนาด A3 + IG story", status: "todo", priority: "medium", due_date: day(8), created_at: ago(24 * 2) },
+      // รอดำเนินการ
+      { id: "k1", project_id: "p1", assignee_id: "u2", title: "ออกแบบหน้า Landing Page", description: "Hero, ฟีเจอร์หลัก และปุ่มเริ่มใช้งาน", status: "todo", priority: "medium", due_date: day(3), created_at: ago(60 * 24 * 4) },
+      { id: "k2", project_id: "p1", assignee_id: "u1", title: "แก้ไข UI ในหน้า Dashboard", description: "", status: "todo", priority: "low", due_date: day(5), created_at: ago(60 * 24 * 3) },
+      { id: "k3", project_id: "p3", assignee_id: "u4", title: "เก็บ requirement จากผู้ใช้", description: "สัมภาษณ์ผู้ใช้อย่างน้อย 5 คน", status: "todo", priority: "high", due_date: day(2), created_at: ago(60 * 24 * 2) },
+      { id: "k4", project_id: "p3", assignee_id: "u5", title: "เลือกชุดข้อมูลสำหรับวิเคราะห์", description: "", status: "todo", priority: "medium", due_date: day(6), created_at: ago(60 * 24 * 2) },
+      // กำลังดำเนินการ
+      { id: "k5", project_id: "p1", assignee_id: "u1", title: "เชื่อมต่อ API กับ Supabase", description: "Auth, ตาราง tasks และ Row Level Security", status: "doing", priority: "high", due_date: day(0), created_at: ago(60 * 24 * 6) },
+      { id: "k6", project_id: "p1", assignee_id: "u3", title: "ทดสอบระบบ Login", description: "Playwright: login → logout → login ผิดรหัส", status: "doing", priority: "medium", due_date: day(1), created_at: ago(60 * 24 * 5) },
+      // รอตรวจ
+      { id: "k7", project_id: "p1", assignee_id: "u2", title: "ปรับ UI ตาม Feedback", description: "", status: "review", priority: "low", due_date: day(1), created_at: ago(60 * 24 * 7) },
+      { id: "k8", project_id: "p1", assignee_id: "u3", title: "แก้ไข Bug ในหน้า Calendar", description: "วันที่แสดงผิดเมื่อเปลี่ยนเดือน", status: "review", priority: "medium", due_date: day(0), created_at: ago(60 * 24 * 4) },
+      // เสร็จสิ้น
+      { id: "k9", project_id: "p1", assignee_id: "u1", title: "ตั้งค่า Database Schema", description: "", status: "done", priority: "medium", due_date: day(-3), created_at: ago(60 * 24 * 12) },
+      { id: "k10", project_id: "p1", assignee_id: "u3", title: "ทำระบบแจ้งเตือน", description: "", status: "done", priority: "low", due_date: day(-1), created_at: ago(60 * 24 * 9) },
+      { id: "k11", project_id: "p2", assignee_id: "u5", title: "ส่งเกมเข้าประกวด", description: "", status: "done", priority: "high", due_date: day(-10), created_at: ago(60 * 24 * 14) },
+      { id: "k12", project_id: "p2", assignee_id: "u2", title: "ตัดต่อวิดีโอตัวอย่างเกม", description: "", status: "done", priority: "medium", due_date: day(-12), created_at: ago(60 * 24 * 15) },
     ],
     comments: [
-      { id: "c1", task_id: "k2", user_id: "u1", content: "เพิ่มข้อความ error ตอนใช้อีเมลนอกโดเมนด้วยนะ", created_at: ago(5) },
-      { id: "c2", task_id: "k2", user_id: "u3", content: "แก้แล้ว รอรีวิวครับ", created_at: ago(2) },
+      { id: "c1", task_id: "k5", user_id: "u2", content: "อย่าลืมเปิด RLS ที่ตาราง comments ด้วยนะ", created_at: ago(90) },
+      { id: "c2", task_id: "k5", user_id: "u1", content: "รับทราบ กำลังเขียน policy อยู่", created_at: ago(45) },
     ],
     activity_logs: [
-      { id: "a1", team_id: "t1", actor_id: "u3", action: "moved_task", target: "หน้า Login ด้วยอีเมลมหาวิทยาลัย", meta: "review", created_at: ago(2) },
-      { id: "a2", team_id: "t1", actor_id: "u3", action: "commented", target: "หน้า Login ด้วยอีเมลมหาวิทยาลัย", created_at: ago(2) },
-      { id: "a3", team_id: "t2", actor_id: "u4", action: "moved_task", target: "ติดต่อสปอนเซอร์ 5 ราย", meta: "doing", created_at: ago(6) },
-      { id: "a4", team_id: "t1", actor_id: "u1", action: "created_task", target: "สร้าง QR สำหรับเช็กอิน", created_at: ago(24 * 3) },
-      { id: "a5", team_id: "t2", actor_id: "u1", action: "joined_team", target: "ชมรมดนตรีสากล", created_at: ago(24 * 4) },
+      { id: "a1", team_id: "t1", actor_id: "u2", action: "joined_team", target: "Dev Team", created_at: ago(2) },
+      { id: "a2", team_id: "t1", actor_id: "u1", action: "moved_task", target: "ปรับ UI ตาม Feedback", meta: "review", created_at: ago(5) },
+      { id: "a3", team_id: "t1", actor_id: "u1", action: "created_project", target: "CampusCrew Website", created_at: ago(10) },
+      { id: "a4", team_id: "t1", actor_id: "u3", action: "moved_task", target: "ทำระบบแจ้งเตือน", meta: "done", created_at: ago(60) },
+      { id: "a5", team_id: "t3", actor_id: "u4", action: "created_task", target: "เก็บ requirement จากผู้ใช้", created_at: ago(60 * 3) },
+      { id: "a6", team_id: "t2", actor_id: "u5", action: "moved_task", target: "ส่งเกมเข้าประกวด", meta: "done", created_at: ago(60 * 24 * 2) },
     ],
   };
 }

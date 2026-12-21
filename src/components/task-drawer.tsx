@@ -8,7 +8,9 @@ import { PRIORITY_LABEL, STATUS_LABEL, type Priority, type TaskStatus } from "@/
 import { dueLabel, formatDate, timeAgo, toDateInput } from "@/lib/utils";
 import { commentSchema } from "@/lib/validations";
 import { useToast } from "./providers";
-import { Avatar, Button, inputClass } from "./ui";
+import { Avatar, Button, inputClass, StatusPill } from "./ui";
+
+const selectClass = "min-h-10 w-full cursor-pointer rounded-lg border border-line bg-panel-2 px-3 text-sm";
 
 export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose: () => void }) {
   const { db, roleIn, dispatch } = useStore();
@@ -42,17 +44,16 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
     <AnimatePresence>
       {task && project && (
         <motion.div className="fixed inset-0 z-50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-ink/60 backdrop-blur-sm" onClick={onClose} aria-hidden />
+          <div className="absolute inset-0 bg-black/55 backdrop-blur-sm" onClick={onClose} aria-hidden />
           <motion.aside
             role="dialog" aria-modal="true" aria-label={task.title}
-            initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
-            transition={{ type: "spring", stiffness: 320, damping: 34 }}
+            initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", stiffness: 320, damping: 34 }}
             className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-line bg-panel shadow-2xl shadow-black/50"
           >
             <header className="flex items-start gap-3 border-b border-line p-6">
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-muted">{project.name}</p>
-                <h2 className="mt-1 text-2xl font-semibold leading-snug">{task.title}</h2>
+                <div className="flex items-center gap-2 text-sm text-muted"><StatusPill status={task.status} /><span className="truncate">{project.name}</span></div>
+                <h2 className="mt-2 text-xl font-semibold leading-snug">{task.title}</h2>
               </div>
               <button onClick={onClose} aria-label="ปิด" className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-panel-2 hover:text-text"><X className="size-5" /></button>
             </header>
@@ -60,37 +61,36 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
             <div className="flex-1 overflow-y-auto p-6">
               {task.description && <p className="mb-6 text-[15px] leading-relaxed text-muted">{task.description}</p>}
 
-              {/* Every field is editable here too — the accessible alternative to drag & drop */}
-              <dl className="grid grid-cols-[110px_1fr] items-center gap-x-4 gap-y-3 text-sm">
+              <dl className="grid grid-cols-[104px_1fr] items-center gap-x-4 gap-y-3 text-sm">
                 <dt className="text-muted">สถานะ</dt>
                 <dd>
-                  <select aria-label="สถานะ" value={task.status} onChange={(e) => { dispatch({ type: "moveTask", taskId: task.id, status: e.target.value as TaskStatus }); toast("อัปเดตสถานะแล้ว"); }}
-                    className="min-h-10 w-full cursor-pointer rounded-lg border border-line bg-ink px-3">
+                  <select aria-label="สถานะ" value={task.status} className={selectClass}
+                    onChange={(e) => { dispatch({ type: "moveTask", taskId: task.id, status: e.target.value as TaskStatus }); toast("อัปเดตสถานะแล้ว"); }}>
                     {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </dd>
                 <dt className="text-muted">ผู้รับผิดชอบ</dt>
                 <dd>
-                  <select aria-label="ผู้รับผิดชอบ" value={task.assignee_id ?? ""} onChange={(e) => dispatch({ type: "updateTask", taskId: task.id, patch: { assignee_id: e.target.value || null } })}
-                    className="min-h-10 w-full cursor-pointer rounded-lg border border-line bg-ink px-3">
+                  <select aria-label="ผู้รับผิดชอบ" value={task.assignee_id ?? ""} className={selectClass}
+                    onChange={(e) => dispatch({ type: "updateTask", taskId: task.id, patch: { assignee_id: e.target.value || null } })}>
                     <option value="">ยังไม่มอบหมาย</option>
                     {members.map((m) => <option key={m.id} value={m.id}>{m.username}</option>)}
                   </select>
                 </dd>
                 <dt className="text-muted">ความสำคัญ</dt>
                 <dd>
-                  <select aria-label="ความสำคัญ" value={task.priority} onChange={(e) => dispatch({ type: "updateTask", taskId: task.id, patch: { priority: e.target.value as Priority } })}
-                    className="min-h-10 w-full cursor-pointer rounded-lg border border-line bg-ink px-3">
+                  <select aria-label="ความสำคัญ" value={task.priority} className={selectClass}
+                    onChange={(e) => dispatch({ type: "updateTask", taskId: task.id, patch: { priority: e.target.value as Priority } })}>
                     {Object.entries(PRIORITY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </dd>
                 <dt className="text-muted">กำหนดส่ง</dt>
-                <dd className="flex items-center gap-2">
-                  <input type="date" aria-label="กำหนดส่ง" value={toDateInput(task.due_date)} onChange={(e) => e.target.value && dispatch({ type: "updateTask", taskId: task.id, patch: { due_date: new Date(e.target.value).toISOString() } })}
-                    className="min-h-10 flex-1 rounded-lg border border-line bg-ink px-3" />
+                <dd>
+                  <input type="date" aria-label="กำหนดส่ง" value={toDateInput(task.due_date)} className={selectClass}
+                    onChange={(e) => e.target.value && dispatch({ type: "updateTask", taskId: task.id, patch: { due_date: new Date(e.target.value + "T12:00:00").toISOString() } })} />
                 </dd>
               </dl>
-              <p className="mt-2 text-right text-xs text-muted">{formatDate(task.due_date)} · {dueLabel(task.due_date)}</p>
+              <p className="mt-2 text-right text-xs text-muted">{formatDate(task.due_date)} · {task.status === "done" ? "เสร็จแล้ว" : dueLabel(task.due_date)}</p>
 
               <h3 className="mb-4 mt-8 font-semibold">ความคิดเห็น ({comments.length})</h3>
               <ul className="flex flex-col gap-4">
@@ -118,7 +118,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
                 <input id="cmt" value={text} onChange={(e) => { setText(e.target.value); setError(""); }} placeholder="เขียนความคิดเห็น…" className={inputClass} aria-invalid={!!error} />
                 <Button type="submit" aria-label="ส่งความคิดเห็น" className="px-3"><Send className="size-4" /></Button>
               </form>
-              {error && <p role="alert" className="mt-1.5 text-sm text-coral">{error}</p>}
+              {error && <p role="alert" className="mt-1.5 text-sm text-danger-fg">{error}</p>}
               {(role === "owner" || role === "admin") && (
                 <Button variant="danger" className="mt-3 w-full" onClick={() => { if (confirm(`ลบงาน "${task.title}"? กู้คืนไม่ได้`)) { dispatch({ type: "deleteTask", taskId: task.id }); toast("ลบงานแล้ว"); onClose(); } }}>
                   <Trash2 className="size-4" />ลบงาน
