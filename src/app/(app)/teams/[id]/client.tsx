@@ -1,0 +1,168 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, FolderPlus, Lock, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { ActivityFeed } from "@/components/activity-feed";
+import { useToast } from "@/components/providers";
+import { Avatar, Button, EmptyState, Field, inputClass, Modal, PageHeader, Progress } from "@/components/ui";
+import { useStore } from "@/lib/store";
+import { ROLE_LABEL, type Role } from "@/lib/types";
+import { formatDate } from "@/lib/utils";
+import { fieldErrors, projectSchema } from "@/lib/validations";
+
+export default function TeamDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { db, me, roleIn, dispatch } = useStore();
+  const toast = useToast();
+  const [modal, setModal] = useState<"project" | "invite" | null>(null);
+  const [form, setForm] = useState({ name: "", description: "", deadline: "" });
+  const [email, setEmail] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const team = db.teams.find((t) => t.id === id);
+  const myRole = roleIn(id);
+
+  // Same rule as the RLS policy: non-members can't see the team at all.
+  if (!team || !myRole) {
+    return (
+      <EmptyState icon={<Lock className="size-6" />} title="ไม่พบทีมนี้" text="ทีมอาจถูกลบ หรือคุณไม่ได้เป็นสมาชิก ขอให้เจ้าของทีมส่งคำเชิญมาที่อีเมลของคุณ"
+        action={<Link href="/teams" className="text-sm font-semibold text-lime underline-offset-4 hover:underline">กลับไปหน้าทีม</Link>} />
+    );
+  }
+
+  const canManage = myRole === "owner" || myRole === "admin";
+  const members = db.team_members.filter((m) => m.team_id === id);
+  const projects = db.projects.filter((p) => p.team_id === id);
+
+  const close = () => { setModal(null); setErrors({}); };
+
+  const createProject = (e: React.FormEvent) => {
+    e.preventDefault();
+    const r = projectSchema.safeParse(form);
+    if (!r.success) return setErrors(fieldErrors(r.error));
+    dispatch({ type: "createProject", teamId: id, ...r.data });
+    toast(`สร้างโปรเจกต์ "${r.data.name}" แล้ว`);
+    setForm({ name: "", description: "", deadline: "" });
+    close();
+  };
+
+  const invite = (e: React.FormEvent) => {
+    e.preventDefault();
+    const user = db.profiles.find((p) => p.email.toLowerCase() === email.trim().toLowerCase());
+    if (!user) return setErrors({ email: "ไม่พบผู้ใช้ที่ใช้อีเมลนี้ ให้เพื่อนสมัครสมาชิกก่อน" });
+    if (members.some((m) => m.user_id === user.id)) return setErrors({ email: `${user.username} อยู่ในทีมแล้ว` });
+    dispatch({ type: "inviteMember", teamId: id, email });
+    toast(`เพิ่ม ${user.username} เข้าทีมแล้ว`);
+    setEmail("");
+    close();
+  };
+
+  const outsiders = db.profiles.filter((p) => !members.some((m) => m.user_id === p.id));
+
+  return (
+    <>
+      <Link href="/teams" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-text"><ArrowLeft className="size-4" />ทีมทั้งหมด</Link>
+      <PageHeader title={team.name} sub={team.description}
+        action={canManage && <Button onClick={() => setModal("project")}><FolderPlus className="size-4" />โปรเจกต์ใหม่</Button>} />
+
+      <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
+        <section aria-labelledby="proj-h">
+          <h2 id="proj-h" className="mb-4 text-xl font-semibold">โปรเจกต์</h2>
+          {projects.length ? (
+            <div className="flex flex-col gap-3">
+              {projects.map((p) => {
+                const tasks = db.tasks.filter((t) => t.project_id === p.id);
+                const pct = tasks.length ? (tasks.filter((t) => t.status === "done").length / tasks.length) * 100 : 0;
+                return (
+                  <Link key={p.id} href={`/projects/${p.id}`} className="group rounded-2xl border border-line bg-panel p-5 transition hover:border-violet/60">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="font-semibold group-hover:text-lime">{p.name}</h3>
+                      <span className="shrink-0 text-sm text-muted">ส่ง {formatDate(p.deadline)}</span>
+                    </div>
+                    <p className="mb-4 mt-1 text-sm text-muted">{p.description}</p>
+                    <div className="flex items-center gap-3"><div className="flex-1"><Progress value={pct} color="var(--color-violet)" /></div><span className="text-sm tabular-nums text-muted">{tasks.length} งาน</span></div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState icon={<FolderPlus className="size-6" />} title="ยังไม่มีโปรเจกต์"
+              text={canManage ? "สร้างโปรเจกต์แรก แล้วเพิ่มงานลงบอร์ดได้ทันที" : "รอเจ้าของทีมหรือแอดมินสร้างโปรเจกต์"}
+              action={canManage && <Button onClick={() => setModal("project")}>สร้างโปรเจกต์</Button>} />
+          )}
+
+          <h2 className="mb-4 mt-10 text-xl font-semibold">ประวัติการทำงานของทีม</h2>
+          <div className="rounded-2xl border border-line bg-panel p-6"><ActivityFeed teamIds={[id]} limit={10} /></div>
+        </section>
+
+        <section aria-labelledby="mem-h" className="h-fit rounded-2xl border border-line bg-panel p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 id="mem-h" className="text-xl font-semibold">สมาชิก <span className="text-muted">({members.length})</span></h2>
+            {canManage && (
+              <button onClick={() => setModal("invite")} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-lime transition hover:bg-lime/10">
+                <UserPlus className="size-4" />เชิญ
+              </button>
+            )}
+          </div>
+          <ul className="flex flex-col gap-1">
+            <AnimatePresence initial={false}>
+              {members.map((m) => {
+                const u = db.profiles.find((p) => p.id === m.user_id)!;
+                return (
+                  <motion.li key={m.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="flex items-center gap-3 py-2">
+                    <Avatar user={u} size={36} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{u.username}{u.id === me?.id && <span className="text-muted"> (คุณ)</span>}</p>
+                      <p className="truncate text-xs text-muted">{u.faculty ?? u.email}</p>
+                    </div>
+                    {myRole === "owner" && m.role !== "owner" ? (
+                      <select aria-label={`บทบาทของ ${u.username}`} value={m.role}
+                        onChange={(e) => { dispatch({ type: "setRole", teamId: id, userId: u.id, role: e.target.value as Role }); toast(`เปลี่ยนบทบาท ${u.username} แล้ว`); }}
+                        className="min-h-9 cursor-pointer rounded-lg border border-line bg-ink px-2 text-xs">
+                        <option value="admin">แอดมิน</option>
+                        <option value="member">สมาชิก</option>
+                      </select>
+                    ) : (
+                      <span className="text-xs text-muted">{ROLE_LABEL[m.role]}</span>
+                    )}
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+          <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-muted">
+            เจ้าของทีมเปลี่ยนบทบาทได้ · เจ้าของและแอดมินสร้างโปรเจกต์ เชิญสมาชิก และลบงานได้ · สมาชิกเพิ่มงาน ย้ายสถานะ และคอมเมนต์ได้
+          </p>
+        </section>
+      </div>
+
+      <Modal open={modal === "project"} onClose={close} title="สร้างโปรเจกต์ใหม่">
+        <form onSubmit={createProject} className="flex flex-col gap-4" noValidate>
+          <Field label="ชื่อโปรเจกต์" error={errors.name}>
+            {(fid, d) => <input id={fid} aria-describedby={d} aria-invalid={!!errors.name} className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
+          </Field>
+          <Field label="รายละเอียด (ไม่บังคับ)">
+            {(fid) => <textarea id={fid} rows={2} className={`${inputClass} py-2.5`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
+          </Field>
+          <Field label="กำหนดส่ง" error={errors.deadline}>
+            {(fid, d) => <input id={fid} type="date" aria-describedby={d} aria-invalid={!!errors.deadline} className={inputClass} value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} />}
+          </Field>
+          <Button type="submit" className="mt-2">สร้างโปรเจกต์</Button>
+        </form>
+      </Modal>
+
+      <Modal open={modal === "invite"} onClose={close} title="เชิญสมาชิกเข้าทีม">
+        <form onSubmit={invite} className="flex flex-col gap-4" noValidate>
+          <Field label="อีเมลของเพื่อน" error={errors.email} hint="ต้องเป็นอีเมลที่สมัครสมาชิก CampusCrew แล้ว">
+            {(fid, d) => <input id={fid} type="email" list="people" aria-describedby={d} aria-invalid={!!errors.email} className={inputClass} placeholder="name@campus.ac.th" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({}); }} />}
+          </Field>
+          <datalist id="people">{outsiders.map((p) => <option key={p.id} value={p.email}>{p.username}</option>)}</datalist>
+          <Button type="submit" className="mt-2">เชิญเข้าทีม</Button>
+        </form>
+      </Modal>
+    </>
+  );
+}
