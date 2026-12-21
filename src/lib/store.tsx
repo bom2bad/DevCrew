@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from "react";
 import { createSeed, DEMO_USER_ID } from "./seed";
-import type { ActivityAction, DB, Priority, Role, Task, TaskStatus } from "./types";
+import type { ActivityAction, Attachment, DB, Priority, Role, Submission, Task, TaskStatus } from "./types";
 
 /*
   Local "backend" for the demo.
@@ -12,7 +12,7 @@ import type { ActivityAction, DB, Priority, Role, Task, TaskStatus } from "./typ
   - Persisted to localStorage so the demo survives refreshes without a server.
 */
 
-const STORAGE_KEY = "campuscrew:v3"; // bumped when the seed data shape changes
+const STORAGE_KEY = "campuscrew:v4"; // bumped when the seed data shape changes
 
 interface State {
   db: DB;
@@ -38,6 +38,10 @@ type Action =
   | { type: "deleteProject"; projectId: string }
   | { type: "deleteTeam"; teamId: string }
   | { type: "comment"; taskId: string; content: string }
+  | { type: "submitWork"; taskId: string; note: string; links: string[]; files: Attachment[] }
+  | { type: "withdrawSubmission"; submissionId: string }
+  | { type: "startReview"; submissionId: string }
+  | { type: "reviewSubmission"; submissionId: string; decision: "approve" | "revise"; feedback: string }
   | { type: "sendMessage"; to: string; body: string }
   | { type: "markRead"; from: string };
 
@@ -55,6 +59,47 @@ export function sharesTeam(db: DB, a: string, b: string) {
   return db.team_members.some((m) => m.user_id === b && mine.has(m.team_id));
 }
 const canManage = (role: Role | null) => role === "owner" || role === "admin";
+
+/* ---------- Review workflow rules (mirrored by the SQL functions in schema.sql) ---------- */
+
+export function latestSubmission(db: DB, taskId: string): Submission | undefined {
+  return db.submissions.filter((s) => s.task_id === taskId).sort((a, b) => b.version - a.version)[0];
+}
+
+function teamIdOfTask(db: DB, task: Task) {
+  return db.projects.find((p) => p.id === task.project_id)?.team_id;
+}
+
+/** The assignee sends the work (anyone in the team if nobody is assigned yet). */
+export function canSubmit(db: DB, task: Task, userId: string | null) {
+  const teamId = teamIdOfTask(db, task);
+  if (!userId || !teamId || !roleIn(db, teamId, userId)) return false;
+  return (task.status === "todo" || task.status === "doing") && (task.assignee_id === null || task.assignee_id === userId);
+}
+
+/** Team owner/admin reviews, but never their own submission. */
+export function canReview(db: DB, sub: Submission | undefined, userId: string | null) {
+  if (!sub || !userId || sub.submitter_id === userId) return false;
+  if (sub.status !== "submitted" && sub.status !== "in_review") return false;
+  const task = db.tasks.find((t) => t.id === sub.task_id);
+  const teamId = task && teamIdOfTask(db, task);
+  return !!teamId && canManage(roleIn(db, teamId, userId));
+}
+
+/**
+ * Why a plain status change is not allowed, or null if it is.
+ * "รอตรวจ" and "เสร็จสิ้น" can only be reached through submit / approve.
+ */
+export function moveBlockReason(db: DB, task: Task, to: TaskStatus, userId: string | null): string | null {
+  const teamId = teamIdOfTask(db, task);
+  if (!teamId || !roleIn(db, teamId, userId)) return "คุณไม่ได้อยู่ในทีมนี้";
+  if (task.status === to) return null;
+  if (task.status === "review") return "งานนี้รอตรวจอยู่ เปิดงานเพื่อตรวจ หรือยกเลิกการส่ง";
+  if (to === "review") return "ต้องกด “ส่งงานให้ตรวจ” พร้อมแนบงานก่อน";
+  if (to === "done") return "งานจะเสร็จเมื่อหัวหน้าทีมอนุมัติผลงานแล้วเท่านั้น";
+  if (task.status === "done" && !canManage(roleIn(db, teamId, userId))) return "เฉพาะเจ้าของทีมหรือแอดมินที่เปิดงานที่เสร็จแล้วอีกครั้งได้";
+  return null;
+}
 
 function log(db: DB, teamId: string, actor: string, action: ActivityAction, target: string, meta?: string): DB {
   return {
@@ -139,7 +184,7 @@ function reducer(state: State, action: Action): State {
 
     case "moveTask": {
       const { task, teamId } = teamOfTask(db, action.taskId);
-      if (!task || !teamId || !roleIn(db, teamId, me) || task.status === action.status) return state;
+      if (!task || !teamId || task.status === action.status || moveBlockReason(db, task, action.status, me)) return state;
       const completed_at = action.status === "done" ? now() : null;
       const next = { ...db, tasks: db.tasks.map((t) => (t.id === task.id ? { ...t, status: action.status, completed_at } : t)) };
       return { ...state, db: log(next, teamId, me, "moved_task", task.title, action.status) };
@@ -154,7 +199,7 @@ function reducer(state: State, action: Action): State {
     case "deleteTask": {
       const { task, teamId } = teamOfTask(db, action.taskId);
       if (!task || !teamId || !canManage(roleIn(db, teamId, me))) return state;
-      const next = { ...db, tasks: db.tasks.filter((t) => t.id !== task.id), comments: db.comments.filter((c) => c.task_id !== task.id) };
+      const next = { ...db, tasks: db.tasks.filter((t) => t.id !== task.id), comments: db.comments.filter((c) => c.task_id !== task.id), submissions: db.submissions.filter((x) => x.task_id !== task.id) };
       return { ...state, db: log(next, teamId, me, "deleted_task", task.title) };
     }
 
@@ -168,6 +213,7 @@ function reducer(state: State, action: Action): State {
         projects: db.projects.filter((p) => p.id !== project.id),
         tasks: db.tasks.filter((t) => !taskIds.has(t.id)),
         comments: db.comments.filter((c) => !taskIds.has(c.task_id)),
+        submissions: db.submissions.filter((x) => !taskIds.has(x.task_id)),
       };
       return { ...state, db: log(next, project.team_id, me, "deleted_project", project.name) };
     }
@@ -186,6 +232,7 @@ function reducer(state: State, action: Action): State {
           projects: db.projects.filter((p) => !projectIds.has(p.id)),
           tasks: db.tasks.filter((t) => !taskIds.has(t.id)),
           comments: db.comments.filter((c) => !taskIds.has(c.task_id)),
+          submissions: db.submissions.filter((x) => !taskIds.has(x.task_id)),
           activity_logs: db.activity_logs.filter((a) => a.team_id !== action.teamId),
         },
       };
@@ -196,6 +243,60 @@ function reducer(state: State, action: Action): State {
       if (!task || !teamId || !roleIn(db, teamId, me)) return state;
       const next = { ...db, comments: [...db.comments, { id: uid(), task_id: task.id, user_id: me, content: action.content, created_at: now() }] };
       return { ...state, db: log(next, teamId, me, "commented", task.title) };
+    }
+
+    case "submitWork": {
+      const { task, teamId } = teamOfTask(db, action.taskId);
+      if (!task || !teamId || !canSubmit(db, task, me)) return state;
+      const note = action.note.trim();
+      if (note.length < 5 || action.links.length > 5 || action.files.length > 5 || (!action.links.length && !action.files.length)) return state;
+      const version = (latestSubmission(db, task.id)?.version ?? 0) + 1;
+      const sub: Submission = {
+        id: uid(), task_id: task.id, submitter_id: me, version, note, links: action.links, files: action.files,
+        status: "submitted", created_at: now(), reviewer_id: null, reviewed_at: null, feedback: "",
+      };
+      const next: DB = {
+        ...db,
+        submissions: [...db.submissions, sub],
+        tasks: db.tasks.map((t) => (t.id === task.id ? { ...t, status: "review", assignee_id: t.assignee_id ?? me } : t)),
+      };
+      return { ...state, db: log(next, teamId, me, "submitted_work", task.title, String(version)) };
+    }
+
+    case "withdrawSubmission": {
+      // The sender can pull a submission back only before anyone has started reviewing it.
+      const sub = db.submissions.find((x) => x.id === action.submissionId);
+      if (!sub || sub.submitter_id !== me || sub.status !== "submitted") return state;
+      return {
+        ...state,
+        db: {
+          ...db,
+          submissions: db.submissions.filter((x) => x.id !== sub.id),
+          tasks: db.tasks.map((t) => (t.id === sub.task_id ? { ...t, status: "doing" } : t)),
+        },
+      };
+    }
+
+    case "startReview": {
+      const sub = db.submissions.find((x) => x.id === action.submissionId);
+      if (!sub || sub.status !== "submitted" || !canReview(db, sub, me)) return state;
+      return { ...state, db: { ...db, submissions: db.submissions.map((x) => (x.id === sub.id ? { ...x, status: "in_review", reviewer_id: me } : x)) } };
+    }
+
+    case "reviewSubmission": {
+      const sub = db.submissions.find((x) => x.id === action.submissionId);
+      const { task, teamId } = sub ? teamOfTask(db, sub.task_id) : { task: undefined, teamId: undefined };
+      if (!sub || !task || !teamId || !canReview(db, sub, me)) return state;
+      const feedback = action.feedback.trim();
+      const approve = action.decision === "approve";
+      if (!approve && feedback.length < 5) return state; // a revision request must say what to fix
+      const t = now();
+      const next: DB = {
+        ...db,
+        submissions: db.submissions.map((x) => (x.id === sub.id ? { ...x, status: approve ? "approved" : "revision_requested", reviewer_id: me, reviewed_at: t, feedback } : x)),
+        tasks: db.tasks.map((x) => (x.id === task.id ? { ...x, status: approve ? "done" : "doing", completed_at: approve ? t : null } : x)),
+      };
+      return { ...state, db: log(next, teamId, me, approve ? "approved_work" : "requested_revision", task.title, String(sub.version)) };
     }
 
     // Private messages are not written to the team activity log: they are not team business.
@@ -225,11 +326,13 @@ interface Store {
   roleIn: (teamId: string) => Role | null;
   /** Unread private messages sent to me. */
   unreadCount: number;
+  /** Submissions waiting for me to review. */
+  reviewQueue: Submission[];
 }
 
 const StoreContext = createContext<Store | null>(null);
 
-const EMPTY_DB: DB = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], activity_logs: [], messages: [] };
+const EMPTY_DB: DB = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], activity_logs: [], messages: [], submissions: [] };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Start empty; the seed (which depends on "today") is created in the browser only.
@@ -253,11 +356,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => state.db.team_members.filter((m) => m.user_id === state.userId).map((m) => m.team_id),
     [state.db.team_members, state.userId],
   );
+  const reviewQueue = useMemo(
+    () => state.db.submissions.filter((x) => canReview(state.db, x, state.userId) && latestSubmission(state.db, x.task_id)?.id === x.id),
+    [state.db, state.userId],
+  );
   const unreadCount = state.db.messages.filter((m) => m.recipient_id === state.userId && !m.read_at).length;
   const role = useCallback((teamId: string) => roleIn(state.db, teamId, state.userId), [state.db, state.userId]);
 
   return (
-    <StoreContext.Provider value={{ db: state.db, me, hydrated: state.hydrated, dispatch, myTeamIds, roleIn: role, unreadCount }}>
+    <StoreContext.Provider value={{ db: state.db, me, hydrated: state.hydrated, dispatch, myTeamIds, roleIn: role, unreadCount, reviewQueue }}>
       {children}
     </StoreContext.Provider>
   );

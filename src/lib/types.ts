@@ -69,6 +69,44 @@ export interface DirectMessage {
   read_at: string | null;
 }
 
+/*
+  Review workflow (separate from task status on purpose: "sent" is not "done"):
+  submitted → in_review → approved (task becomes done)
+                        ↘ revision_requested (task goes back to doing, member resubmits as v2, v3…)
+*/
+export type ReviewStatus = "submitted" | "in_review" | "revision_requested" | "approved";
+
+export interface Attachment {
+  id: string;
+  name: string;
+  size: number; // bytes
+  type: string; // MIME type
+  preview?: string; // small image thumbnail (data URL) so the list can show it without loading the file
+  stored: boolean; // false = example file in the demo seed, no bytes to open
+}
+
+export interface Submission {
+  id: string;
+  task_id: string;
+  submitter_id: string;
+  version: number; // 1, 2, 3… one per send
+  note: string;
+  links: string[];
+  files: Attachment[];
+  status: ReviewStatus;
+  created_at: string;
+  reviewer_id: string | null;
+  reviewed_at: string | null;
+  feedback: string;
+}
+
+export const REVIEW_LABEL: Record<ReviewStatus, string> = {
+  submitted: "ส่งแล้ว รอตรวจ",
+  in_review: "กำลังตรวจ",
+  revision_requested: "ต้องแก้ไข",
+  approved: "ผ่านการตรวจ",
+};
+
 export type ActivityAction =
   | "created_team"
   | "joined_team"
@@ -77,7 +115,10 @@ export type ActivityAction =
   | "created_task"
   | "moved_task"
   | "commented"
-  | "deleted_task";
+  | "deleted_task"
+  | "submitted_work"
+  | "approved_work"
+  | "requested_revision";
 
 export interface ActivityLog {
   id: string;
@@ -98,6 +139,7 @@ export interface DB {
   comments: Comment[];
   activity_logs: ActivityLog[];
   messages: DirectMessage[];
+  submissions: Submission[];
 }
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {

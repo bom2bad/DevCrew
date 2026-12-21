@@ -156,7 +156,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
         <motion.div className="fixed inset-0 z-50 grid place-items-end sm:place-items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} aria-hidden />
           <motion.div
-            ref={ref} role="dialog" aria-modal="true" aria-label={title}
+            ref={ref} role="dialog" aria-modal="true" aria-label={title} data-modal
             initial={{ opacity: 0, y: 40, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 24, scale: 0.98 }}
             className="relative w-full max-w-lg rounded-t-3xl border border-line bg-panel p-6 shadow-2xl shadow-black/40 sm:rounded-3xl"
           >

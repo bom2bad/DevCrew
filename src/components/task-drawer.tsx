@@ -3,17 +3,18 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Send, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useStore } from "@/lib/store";
+import { moveBlockReason, useStore } from "@/lib/store";
 import { PRIORITY_LABEL, STATUS_LABEL, type Priority, type TaskStatus } from "@/lib/types";
 import { dueLabel, formatDate, timeAgo, toDateInput } from "@/lib/utils";
 import { commentSchema } from "@/lib/validations";
 import { useToast } from "./providers";
+import { ReviewSection } from "./submission";
 import { Avatar, Button, inputClass, StatusPill } from "./ui";
 
 const selectClass = "min-h-10 w-full cursor-pointer rounded-lg border border-line bg-panel-2 px-3 text-sm";
 
 export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose: () => void }) {
-  const { db, roleIn, dispatch } = useStore();
+  const { db, me, roleIn, dispatch } = useStore();
   const toast = useToast();
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -26,7 +27,8 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
 
   useEffect(() => {
     if (!taskId) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // A modal opened on top of the drawer (e.g. image preview) closes first; Esc again closes the drawer.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("[data-modal]") && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [taskId, onClose]);
@@ -61,12 +63,17 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
             <div className="flex-1 overflow-y-auto p-6">
               {task.description && <p className="mb-6 text-[15px] leading-relaxed text-muted">{task.description}</p>}
 
+              <ReviewSection key={task.id} task={task} />
+
               <dl className="grid grid-cols-[104px_1fr] items-center gap-x-4 gap-y-3 text-sm">
                 <dt className="text-muted">สถานะ</dt>
                 <dd>
                   <select aria-label="สถานะ" value={task.status} className={selectClass}
                     onChange={(e) => { dispatch({ type: "moveTask", taskId: task.id, status: e.target.value as TaskStatus }); toast("อัปเดตสถานะแล้ว"); }}>
-                    {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    {/* "รอตรวจ" and "เสร็จสิ้น" are reached through submit / approve, so they can't be picked here */}
+                    {(Object.entries(STATUS_LABEL) as [TaskStatus, string][]).map(([k, v]) => (
+                      <option key={k} value={k} disabled={!!moveBlockReason(db, task, k, me?.id ?? null)}>{v}</option>
+                    ))}
                   </select>
                 </dd>
                 <dt className="text-muted">ผู้รับผิดชอบ</dt>

@@ -44,3 +44,19 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+/* ---------- Work submission ---------- */
+export const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB, same as the storage bucket limit
+export const ALLOWED_EXT = ["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "zip", "png", "jpg", "jpeg", "gif", "webp", "txt", "md"];
+
+export const submissionSchema = z
+  .object({
+    note: z.string().trim().min(5, "อธิบายสิ่งที่ส่งอย่างน้อย 5 ตัวอักษร").max(1000, "รายละเอียดยาวเกิน 1,000 ตัวอักษร"),
+    links: z.array(z.url({ protocol: /^https?$/, error: "ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://" })).max(5, "แนบลิงก์ได้ไม่เกิน 5 ลิงก์"),
+    fileCount: z.number().max(5, "แนบไฟล์ได้ไม่เกิน 5 ไฟล์"),
+  })
+  .refine((v) => v.links.length > 0 || v.fileCount > 0, { message: "แนบไฟล์หรือลิงก์อย่างน้อย 1 อย่าง", path: ["attachments"] });
+
+export const reviewSchema = z.object({
+  feedback: z.string().trim().max(1000, "ความคิดเห็นยาวเกิน 1,000 ตัวอักษร"),
+});

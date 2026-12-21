@@ -5,7 +5,7 @@ import { Bell, FolderKanban, Moon, Search, Sun, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useStore } from "@/lib/store";
+import { latestSubmission, useStore } from "@/lib/store";
 import { cn, daysUntil, dueLabel } from "@/lib/utils";
 import { Logo } from "./brand";
 import { Avatar } from "./ui";
@@ -116,7 +116,7 @@ function GlobalSearch() {
 
 /* ---------- Notifications: my unfinished tasks that are due today or overdue ---------- */
 function Notifications() {
-  const { db, me, myTeamIds } = useStore();
+  const { db, me, myTeamIds, reviewQueue } = useStore();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pIds = db.projects.filter((p) => myTeamIds.includes(p.team_id)).map((p) => p.id);
@@ -130,7 +130,9 @@ function Notifications() {
     count: unread.filter((m) => m.sender_id === id).length,
     last: unread.filter((m) => m.sender_id === id).at(-1)!,
   }));
-  const total = items.length + unread.length;
+  // Work sent back to me that I still need to fix.
+  const revisions = db.tasks.filter((t) => t.assignee_id === me?.id && t.status !== "review" && t.status !== "done" && latestSubmission(db, t.id)?.status === "revision_requested");
+  const total = items.length + unread.length + reviewQueue.length + revisions.length;
 
   useEffect(() => {
     if (!open) return;
@@ -155,7 +157,35 @@ function Notifications() {
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.15 }}
-            className="absolute right-0 top-[calc(100%+8px)] z-40 w-80 origin-top-right rounded-2xl border border-line bg-panel p-2 shadow-2xl shadow-black/40">
+            className="absolute right-0 top-[calc(100%+8px)] z-40 max-h-[70vh] w-80 origin-top-right overflow-y-auto rounded-2xl border border-line bg-panel p-2 shadow-2xl shadow-black/40">
+            {(reviewQueue.length > 0 || revisions.length > 0) && (
+              <>
+                <p className="px-3 pb-1 pt-2 text-sm font-semibold">การตรวจงาน</p>
+                {reviewQueue.map((sub) => {
+                  const t = db.tasks.find((x) => x.id === sub.task_id);
+                  const who = db.profiles.find((p) => p.id === sub.submitter_id);
+                  return (
+                    <Link key={sub.id} href={`/reviews?task=${sub.task_id}`} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-panel-2">
+                      <Avatar user={who} size={30} />
+                      <span className="min-w-0 text-sm">
+                        <span className="block truncate font-medium">{t?.title}</span>
+                        <span className="text-xs text-warn-fg">{who?.username} ส่งงานมาให้คุณตรวจ</span>
+                      </span>
+                    </Link>
+                  );
+                })}
+                {revisions.map((t) => (
+                  <Link key={t.id} href={`/board?task=${t.id}`} onClick={() => setOpen(false)} className="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-panel-2">
+                    <span className="mt-2 size-2 shrink-0 rounded-full bg-danger" />
+                    <span className="min-w-0 text-sm">
+                      <span className="block truncate font-medium">{t.title}</span>
+                      <span className="text-xs text-danger-fg">ถูกขอให้แก้ไข</span>
+                    </span>
+                  </Link>
+                ))}
+                <div className="mx-3 my-1 h-px bg-line" />
+              </>
+            )}
             {senders.length > 0 && (
               <>
                 <p className="px-3 pb-1 pt-2 text-sm font-semibold">ข้อความใหม่</p>

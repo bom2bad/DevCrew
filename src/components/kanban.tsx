@@ -7,10 +7,11 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Clock3, EllipsisVertical, MessageSquare, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useStore } from "@/lib/store";
+import { moveBlockReason, useStore } from "@/lib/store";
 import { STATUS_LABEL, type Task, type TaskStatus } from "@/lib/types";
 import { cn, dueShort, dueTone } from "@/lib/utils";
 import { useToast } from "./providers";
+import { CardReviewBadge } from "./submission";
 import { Avatar, PriorityChip, StatusPill } from "./ui";
 
 const COLUMNS: TaskStatus[] = ["todo", "doing", "review", "done"];
@@ -27,6 +28,7 @@ function CardBody({ task, dragging }: { task: Task; dragging?: boolean }) {
     <div className={cn("rounded-xl border border-line bg-panel p-3.5 pr-9 text-left transition-colors", dragging && "rotate-[2deg] scale-[1.03] border-brand/70 shadow-2xl shadow-black/50")}>
       <p className={cn("text-[15px] font-medium leading-snug", done && "text-muted line-through decoration-muted/60")}>{task.title}</p>
       <p className="mt-0.5 truncate text-xs text-muted">{project?.name}</p>
+      <div className="mt-2 empty:hidden"><CardReviewBadge task={task} /></div>
       <div className="mt-3 flex items-center gap-2 text-xs">
         <Avatar user={assignee} size={24} />
         <PriorityChip priority={task.priority} />
@@ -40,10 +42,28 @@ function CardBody({ task, dragging }: { task: Task; dragging?: boolean }) {
   );
 }
 
+/**
+ * One place that decides what a drag or menu move does. Moves into "รอตรวจ"/"เสร็จสิ้น" are part of the
+ * review workflow, so instead of moving the card we open it where the user can submit or review.
+ */
+function useMove(onOpen: (id: string) => void) {
+  const { db, me, dispatch } = useStore();
+  const toast = useToast();
+  return (task: Task, to: TaskStatus) => {
+    const reason = moveBlockReason(db, task, to, me?.id ?? null);
+    if (!reason) {
+      dispatch({ type: "moveTask", taskId: task.id, status: to });
+      toast(`ย้ายไป "${STATUS_LABEL[to]}" แล้ว`);
+      return;
+    }
+    toast(reason);
+    if (to === "review" || to === "done" || task.status === "review") onOpen(task.id);
+  };
+}
+
 /* ⋮ menu: the non-drag way to change status (also keyboard friendly) */
 function CardMenu({ task, onOpen }: { task: Task; onOpen: (id: string) => void }) {
-  const { dispatch } = useStore();
-  const toast = useToast();
+  const move = useMove(onOpen);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -68,7 +88,7 @@ function CardMenu({ task, onOpen }: { task: Task; onOpen: (id: string) => void }
             <button role="menuitem" onClick={() => { setOpen(false); onOpen(task.id); }} className="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm hover:bg-panel-2">เปิดรายละเอียด</button>
             <p className="px-3 pb-1 pt-2 text-xs text-muted">ย้ายไปที่</p>
             {COLUMNS.filter((s) => s !== task.status).map((s) => (
-              <button key={s} role="menuitem" onClick={() => { setOpen(false); dispatch({ type: "moveTask", taskId: task.id, status: s }); toast(`ย้ายไป "${STATUS_LABEL[s]}" แล้ว`); }}
+              <button key={s} role="menuitem" onClick={() => { setOpen(false); move(task, s); }}
                 className="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm hover:bg-panel-2">
                 {STATUS_LABEL[s]}
               </button>
@@ -120,8 +140,7 @@ function Column({ status, tasks, onOpen, onAdd }: { status: TaskStatus; tasks: T
 }
 
 export function KanbanBoard({ tasks, onOpen, onAdd }: { tasks: Task[]; onOpen: (id: string) => void; onAdd?: (s: TaskStatus) => void }) {
-  const { dispatch } = useStore();
-  const toast = useToast();
+  const move = useMove(onOpen);
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -136,8 +155,7 @@ export function KanbanBoard({ tasks, onOpen, onAdd }: { tasks: Task[]; onOpen: (
     const to = e.over?.id as TaskStatus | undefined;
     const task = tasks.find((t) => t.id === e.active.id);
     if (!to || !task || task.status === to) return;
-    dispatch({ type: "moveTask", taskId: task.id, status: to });
-    toast(`ย้ายไป "${STATUS_LABEL[to]}" แล้ว`);
+    move(task, to);
   };
   const active = tasks.find((t) => t.id === activeId);
 

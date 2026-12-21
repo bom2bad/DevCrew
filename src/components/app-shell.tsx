@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { CalendarDays, Crown, Folder, House, LogOut, MessageCircle, SquareKanban, Zap } from "lucide-react";
+import { CalendarDays, ClipboardCheck, Crown, Folder, House, LogOut, MessageCircle, SquareKanban, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -15,17 +15,18 @@ import { Avatar } from "./ui";
 const NAV = [
   { href: "/dashboard", label: "หน้าหลัก", icon: House },
   { href: "/board", label: "กระดานงาน", icon: SquareKanban },
+  { href: "/reviews", label: "ตรวจงาน", icon: ClipboardCheck, badge: "reviews" as const },
   { href: "/projects", label: "โปรเจกต์", icon: Folder, also: ["/teams"] },
-  { href: "/chat", label: "แชท", icon: MessageCircle, badge: true },
-  { href: "/calendar", label: "ปฏิทิน", icon: CalendarDays },
-  // On phones the bottom bar holds 5 items; activity stays reachable from the home page.
+  { href: "/chat", label: "แชท", icon: MessageCircle, badge: "chat" as const },
+  // On phones the bottom bar holds 5 items; the home page already shows the calendar and activity.
+  { href: "/calendar", label: "ปฏิทิน", icon: CalendarDays, desktopOnly: true },
   { href: "/activity", label: "กิจกรรมล่าสุด", icon: Zap, desktopOnly: true },
 ];
 
-function Badge({ n, className }: { n: number; className?: string }) {
+function Badge({ n, label, className }: { n: number; label: string; className?: string }) {
   if (!n) return null;
   return (
-    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} aria-label={`${n} ข้อความที่ยังไม่อ่าน`}
+    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} aria-label={`${n} ${label}`}
       className={cn("grid min-w-5 place-items-center rounded-full bg-danger px-1.5 text-[11px] font-bold leading-5 text-white", className)}>
       {n > 9 ? "9+" : n}
     </motion.span>
@@ -35,7 +36,7 @@ function Badge({ n, className }: { n: number; className?: string }) {
 export { Logo };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { db, me, hydrated, dispatch, unreadCount } = useStore();
+  const { db, me, hydrated, dispatch, unreadCount, reviewQueue } = useStore();
   const toast = useToast();
   const pathname = usePathname();
   const router = useRouter();
@@ -76,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 <Icon className="relative size-[18px]" aria-hidden />
                 <span className="relative">{n.label}</span>
-                {n.badge && <Badge n={unreadCount} className="relative ml-auto" />}
+                {n.badge && <Badge n={n.badge === "chat" ? unreadCount : reviewQueue.length} label={n.badge === "chat" ? "ข้อความที่ยังไม่อ่าน" : "งานรอตรวจ"} className="relative ml-auto" />}
               </Link>
             );
           })}
@@ -125,7 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={cn("relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium", active ? "text-brand-fg" : "text-muted")}>
               {active && <motion.span layoutId="mnav-pill" className="absolute inset-0 rounded-xl border border-brand/30 bg-brand/12" />}
               <Icon className="relative size-5" aria-hidden />
-              {n.badge && <Badge n={unreadCount} className="absolute right-[18%] top-0.5" />}
+              {n.badge && <Badge n={n.badge === "chat" ? unreadCount : reviewQueue.length} label={n.badge === "chat" ? "ข้อความที่ยังไม่อ่าน" : "งานรอตรวจ"} className="absolute right-[18%] top-0.5" />}
               <span className="relative truncate">{n.label}</span>
             </Link>
           );
