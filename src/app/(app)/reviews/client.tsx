@@ -6,10 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback } from "react";
 import { ReviewPill } from "@/components/submission";
 import { TaskDrawer } from "@/components/task-drawer";
-import { Avatar, EmptyState, PageHeader, Panel } from "@/components/ui";
+import { Avatar, EmptyState, PageHeader, Panel, PanelTitle } from "@/components/ui";
 import { latestSubmission, useStore } from "@/lib/store";
 import type { Submission } from "@/lib/types";
-import { cn, timeAgo } from "@/lib/utils";
+import { cn, daysUntil, timeAgo } from "@/lib/utils";
 
 type Tab = "queue" | "mine";
 
@@ -37,6 +37,59 @@ function Row({ sub, onOpen }: { sub: Submission; onOpen: (taskId: string) => voi
         <ChevronRight className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" aria-hidden />
       </button>
     </motion.li>
+  );
+}
+
+const STEPS = [
+  { title: "ส่งงาน", text: "สมาชิกแนบไฟล์หรือลิงก์ พร้อมอธิบายสิ่งที่ทำ" },
+  { title: "กำลังตรวจ", text: "เปลี่ยนเองเมื่อหัวหน้าทีมเปิดดูงาน" },
+  { title: "ขอให้แก้ไข", text: "ส่งกลับพร้อมความคิดเห็น แล้วสมาชิกส่งใหม่เป็นครั้งถัดไป" },
+  { title: "อนุมัติ", text: "งานย้ายไป “เสร็จสิ้น” ได้ทางนี้ทางเดียว" },
+];
+
+/** Right column on wide screens: a summary of review activity in my teams and how the flow works. */
+function ReviewSidebar() {
+  const { db, myTeamIds, reviewQueue } = useStore();
+  const teamOf = (taskId: string) => {
+    const t = db.tasks.find((x) => x.id === taskId);
+    return db.projects.find((p) => p.id === t?.project_id)?.team_id ?? "";
+  };
+  const subs = db.submissions.filter((s) => myTeamIds.includes(teamOf(s.task_id)) && latestSubmission(db, s.task_id)?.id === s.id);
+  const stats = [
+    { label: "รอคุณตรวจ", value: reviewQueue.length, tone: "text-warn-fg" },
+    { label: "รอตรวจทั้งหมดในทีม", value: subs.filter((s) => s.status === "submitted" || s.status === "in_review").length, tone: "text-accent-fg" },
+    { label: "กำลังแก้ไข", value: subs.filter((s) => s.status === "revision_requested").length, tone: "text-danger-fg" },
+    { label: "อนุมัติใน 7 วัน", value: subs.filter((s) => s.status === "approved" && s.reviewed_at && daysUntil(s.reviewed_at) >= -7).length, tone: "text-brand-fg" },
+  ];
+  return (
+    <div className="flex flex-col gap-5">
+      <Panel>
+        <PanelTitle icon={<ClipboardCheck />}>สรุปการตรวจงาน</PanelTitle>
+        <dl className="grid grid-cols-2 gap-2">
+          {stats.map((s) => (
+            <div key={s.label} className="rounded-xl border border-line bg-base/40 px-3 py-2.5">
+              <dd className={cn("text-2xl font-bold tabular-nums", s.value ? s.tone : "text-muted")}>{s.value}</dd>
+              <dt className="text-xs text-muted">{s.label}</dt>
+            </div>
+          ))}
+        </dl>
+      </Panel>
+      <Panel>
+        <PanelTitle icon={<Paperclip />}>ขั้นตอนการส่งงาน</PanelTitle>
+        <ol className="flex flex-col">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="relative flex gap-3 pb-4 last:pb-0">
+              {i < STEPS.length - 1 && <span className="absolute left-[13px] top-7 h-[calc(100%-24px)] w-px bg-line" aria-hidden />}
+              <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold", i === STEPS.length - 1 ? "bg-brand text-[#0c1a12]" : "bg-panel-2 text-text")}>{i + 1}</span>
+              <span>
+                <span className="block text-sm font-semibold">{s.title}</span>
+                <span className="text-sm text-muted">{s.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Panel>
+    </div>
   );
 }
 
@@ -69,6 +122,7 @@ function Reviews() {
   return (
     <>
       <PageHeader title="ตรวจงาน" sub="งานที่สมาชิกส่งมาให้ตรวจ และสถานะงานที่คุณส่งไป" />
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <Panel>
         <div role="tablist" aria-label="รายการตรวจงาน" className="mb-4 grid grid-cols-2 rounded-xl border border-line bg-base p-1 sm:flex sm:w-fit">
           {tabs.map((t) => {
@@ -99,6 +153,8 @@ function Reviews() {
           <EmptyState icon={<SendHorizontal className="size-6" />} title="ยังไม่เคยส่งงาน" text="เปิดงานของคุณในกระดานแล้วกด “ส่งงานให้ตรวจ”" />
         )}
       </Panel>
+      <ReviewSidebar />
+      </div>
       <TaskDrawer taskId={openTask} onClose={() => go(tab, null)} />
     </>
   );

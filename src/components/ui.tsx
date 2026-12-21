@@ -70,7 +70,7 @@ export function Field({
 }
 
 export const inputClass =
-  "min-h-11 w-full rounded-xl border border-line bg-panel-2 px-3.5 text-base text-text placeholder:text-muted/70 transition focus:border-brand focus:outline-none aria-[invalid=true]:border-danger";
+  "min-h-11 w-full rounded-xl border border-line bg-panel-2 px-3.5 text-base text-text placeholder:text-muted/85 transition focus:border-brand focus:outline-none aria-[invalid=true]:border-danger";
 
 /* ---------- Avatar: pastel circle with initial, as in the mockup ---------- */
 export function Avatar({ user, size = 28 }: { user?: Profile | null; size?: number }) {

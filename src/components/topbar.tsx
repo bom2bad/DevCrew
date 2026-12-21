@@ -90,7 +90,7 @@ function GlobalSearch() {
           if (e.key === "Escape") inputRef.current?.blur();
         }}
         placeholder="ค้นหางาน โปรเจกต์ หรือสมาชิก"
-        className="min-h-11 w-full rounded-xl border border-line bg-panel pl-10 pr-16 text-sm text-text placeholder:text-muted/80 transition focus:border-brand/70 focus:outline-none"
+        className="min-h-11 w-full rounded-xl border border-line bg-panel pl-10 pr-16 text-sm text-text placeholder:text-muted/85 transition focus:border-brand/70 focus:outline-none"
       />
       <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-line bg-panel-2 px-1.5 py-0.5 text-[11px] text-muted sm:block">Ctrl K</kbd>
       <AnimatePresence>

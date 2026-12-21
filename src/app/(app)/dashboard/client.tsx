@@ -8,6 +8,7 @@ import { Suspense, useCallback, useState } from "react";
 import { ActivityFeed } from "@/components/activity-feed";
 import { Mascot } from "@/components/brand";
 import { KanbanBoard } from "@/components/kanban";
+import { RoleFocus } from "@/components/role-focus";
 import { TaskDrawer } from "@/components/task-drawer";
 import { AddTaskModal } from "@/components/task-form";
 import { Button, Panel, PanelTitle } from "@/components/ui";
@@ -91,6 +92,9 @@ function Dashboard() {
         <StatCard icon={<Clock3 />} tint="bg-warn/15 text-warn-fg" value={tasks.filter((t) => t.status === "doing").length} label="งานที่กำลังทำ"
           spark={series(tasks.filter((t) => t.status === "doing" || t.status === "review").map((t) => t.created_at))} sparkColor="var(--warn)" />
       </motion.div>
+
+      {/* What needs me: different for team leads and members */}
+      <motion.div variants={item}><RoleFocus onOpen={setOpenTask} /></motion.div>
 
       {/* Board */}
       <motion.div variants={item}>

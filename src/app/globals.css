@@ -15,7 +15,7 @@
   --panel-2: #1c1829;
   --line: #2a2439;
   --text: #eceaf5;
-  --muted: #9b96b0;
+  --muted: #b1acc6; /* ~8:1 on panels; secondary text should still be easy to read */
 
   --brand: #3ddc84;
   --brand-fg: #4ae38f;
@@ -37,7 +37,7 @@
   --panel-2: #f7f5fc;
   --line: #e4dfef;
   --text: #1b1728;
-  --muted: #625c78;
+  --muted: #565070;
 
   --brand-fg: #12803f;
   --accent-fg: #6d3ae0;

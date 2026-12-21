@@ -56,7 +56,8 @@ function ProjectsView() {
       <PageHeader title="โปรเจกต์" sub="โปรเจกต์และทีมทั้งหมดที่คุณเป็นสมาชิก"
         action={<Button onClick={() => setOpen(true)}><Plus className="size-4" />สร้างทีม</Button>} />
 
-      <div className="flex flex-col gap-5">
+      {/* Projects take the main column; teams sit beside them on wide screens instead of leaving empty space */}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel>
           <PanelTitle icon={<Folder />} right={`${projects.length} โปรเจกต์`}>โปรเจกต์ของฉัน</PanelTitle>
           <div role="tablist" aria-label="สถานะโปรเจกต์" className="mb-5 flex w-fit rounded-xl border border-line bg-base p-1">
@@ -77,7 +78,7 @@ function ProjectsView() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={tab} role="tabpanel" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
               {shown.length ? (
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   {shown.map((p, i) => (
                     <motion.div key={p.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="flex [&>a]:w-full">
                       <ProjectCard project={p} />
@@ -104,10 +105,12 @@ function ProjectsView() {
                   <li key={t.id} className={i > 0 ? "border-t border-line" : ""}>
                     <Link href={`/teams/${t.id}`} className="group flex items-center gap-4 rounded-xl px-2 py-3.5 transition hover:bg-panel-2">
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold group-hover:text-brand-fg">{t.name}</p>
+                        <p className="flex items-center gap-2 font-semibold group-hover:text-brand-fg">
+                          <span className="truncate">{t.name}</span>
+                          <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent-fg">{ROLE_LABEL[roleIn(t.id)!]}</span>
+                        </p>
                         <p className="truncate text-sm text-muted">{t.description || "ไม่มีคำอธิบาย"} · {count} โปรเจกต์</p>
                       </div>
-                      <span className="hidden rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-medium text-accent-fg sm:inline">{ROLE_LABEL[roleIn(t.id)!]}</span>
                       <AvatarStack users={members} />
                       <ChevronRight className="size-4 text-muted transition group-hover:translate-x-0.5" aria-hidden />
                     </Link>

@@ -147,7 +147,7 @@ export function MonthCalendar({ items, selected, onSelect, size = "sm" }: { item
               <button key={d.toISOString()} onClick={() => onSelect(d)} aria-pressed={isSel} aria-label={`${d.getDate()} มีกำหนดส่ง ${dayItems.length} รายการ`}
                 className={cn("relative mx-auto flex cursor-pointer flex-col items-center justify-center rounded-xl text-sm transition",
                   size === "lg" ? "aspect-square w-full" : "size-10",
-                  !inMonth && "text-muted/45",
+                  !inMonth && "text-muted/55",
                   isSel ? "btn-glow bg-brand font-semibold text-[#0c1a12]" : "hover:bg-panel-2",
                   isToday && !isSel && "ring-1 ring-brand/60")}>
                 {d.getDate()}
