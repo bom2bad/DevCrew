@@ -204,7 +204,7 @@ export default function TeamDetailPage() {
       </Modal>
 
       <Modal open={modal === "invite"} onClose={close} title="เชิญสมาชิกเข้าทีม">
-        {online && <InviteCode teamId={id} />}
+        <InviteCode teamId={id} />
         <form onSubmit={invite} className="flex flex-col gap-4" noValidate>
           <Field label="อีเมลของเพื่อนร่วมทีม" error={errors.email} hint="ต้องเป็นอีเมลที่สมัครสมาชิก DevCrew แล้ว">
             {(fid, d) => <input id={fid} type="email" aria-describedby={d} aria-invalid={!!errors.email} className={inputClass} placeholder="teammate@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({}); }} />}

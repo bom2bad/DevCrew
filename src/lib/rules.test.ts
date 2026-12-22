@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { moveBlockReason, reducer, type Action, type State } from "./rules.ts";
+import { createSeed } from "./seed.ts";
 import type { DB, Role } from "./types.ts";
 import { projectSchema, taskSchema } from "./validations.ts";
 
@@ -87,6 +88,38 @@ test("an ended Supabase session signs out real accounts, not the demo user", () 
   assert.equal(reducer(real, { type: "reset" }).db.profiles.filter((p) => p.id === id).length, 1);
   assert.equal(reducer(real, { type: "sessionEnded" }).userId, null);
   assert.equal(reducer({ ...real, userId: "u1" }, { type: "sessionEnded" }).userId, "u1");
+});
+
+test("demo invite codes: join as a member, only managers reset, old codes stop working", () => {
+  const { as } = setup({ own: "owner", mem: "member" });
+  const start = as("own", { type: "hydrate", state: { db: as("own", { type: "logout" }), userId: "own" } });
+  const old = start.teams[0].invite_code!;
+  assert.match(old, /^[A-HJ-NP-Z2-9]{8}$/);
+  assert.equal(as("new", { type: "joinTeam", code: "wrong" }).team_members.length, 2);
+  assert.equal(as("new", { type: "joinTeam", code: "" }).team_members.length, 2);
+  const typed = `${old.slice(0, 4)}-${old.slice(4)}`.toLowerCase();
+  assert.equal(as("new", { type: "joinTeam", code: typed }).team_members[2].role, "member");
+  assert.equal(as("new", { type: "joinTeam", code: typed }).team_members.length, 3);
+  assert.equal(as("mem", { type: "resetInviteCode", teamId: "t" }).teams[0].invite_code, old);
+  assert.notEqual(as("own", { type: "resetInviteCode", teamId: "t" }).teams[0].invite_code, old);
+  assert.equal(as("late", { type: "joinTeam", code: old }).team_members.length, 3);
+});
+
+test("demo data saved before invite codes gets the team to join, once", () => {
+  const seed = createSeed();
+  const saved: DB = {
+    ...seed,
+    teams: seed.teams.filter((t) => t.id !== "t4"),
+    team_members: seed.team_members.filter((m) => m.team_id !== "t4"),
+    projects: seed.projects.filter((p) => p.team_id !== "t4"),
+    tasks: seed.tasks.filter((t) => t.project_id !== "p4"),
+  };
+  const load = (db: DB) => reducer({ db, userId: null, hydrated: false }, { type: "hydrate", state: { db, userId: "u1" } }).db;
+  const once = load(saved);
+  const sizes = (db: DB) => [db.teams.length, db.team_members.length, db.projects.length, db.tasks.length];
+  assert.deepEqual(sizes(once), sizes(seed));
+  assert.ok(once.teams.every((t) => t.invite_code));
+  assert.deepEqual(load(once), once);
 });
 
 test("a refresh replaces server teams, keeps local ones, and never signs anyone in", () => {

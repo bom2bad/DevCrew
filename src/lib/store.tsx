@@ -7,8 +7,8 @@ import { createSeed } from "./seed";
 import { loadAccount, supabase } from "./supabase";
 import type { DB, Role, Submission } from "./types";
 
-export { canReview, canSubmit, isOnServer, latestSubmission, moveBlockReason, sharesTeam } from "./rules";
-export { DEMO_USER_ID } from "./seed";
+export { canReview, canSubmit, isOnServer, latestSubmission, moveBlockReason, sharesTeam, teamByCode } from "./rules";
+export { DEMO_JOIN_CODE, DEMO_USER_ID } from "./seed";
 
 const STORAGE_KEY = "devcrew:v5"; // bumped when the seed data shape changes
 

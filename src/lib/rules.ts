@@ -27,6 +27,8 @@ export type Action =
   | { type: "reset" }
   | { type: "updateProfile"; username: string; title: string; color: string }
   | { type: "createTeam"; name: string; description: string }
+  | { type: "joinTeam"; code: string }
+  | { type: "resetInviteCode"; teamId: string }
   | { type: "inviteMember"; teamId: string; email: string }
   | { type: "setRole"; teamId: string; userId: string; role: Role }
   | { type: "createProject"; teamId: string; name: string; description: string; deadline: string }
@@ -49,6 +51,29 @@ const now = () => new Date().toISOString();
 
 /** Accounts and teams on Supabase have a UUID; the demo data has short ids like "u1". */
 export const isOnServer = (id: string | null) => id?.length === 36;
+
+/** Same alphabet as random_invite_code() in schema.sql: no look-alikes such as O/0 and I/1. */
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b & 31]).join("");
+
+export const teamByCode = (db: DB, code: string) => {
+  const wanted = code.replace(/[^a-z0-9]/gi, "").toUpperCase();
+  return db.teams.find((t) => t.invite_code === wanted);
+};
+
+/** Data saved before the demo had invite codes: add the team to join, and a code for every local team. */
+function withInviteCodes(db: DB): DB {
+  if (db.profiles.some((p) => p.id === "u2") && !db.teams.some((t) => t.id === "t4")) {
+    const seed = createSeed();
+    db = {
+      ...db,
+      teams: [...db.teams, ...seed.teams.filter((t) => t.id === "t4")],
+      team_members: [...db.team_members, ...seed.team_members.filter((m) => m.team_id === "t4")],
+      projects: [...db.projects, ...seed.projects.filter((p) => p.team_id === "t4")],
+      tasks: [...db.tasks, ...seed.tasks.filter((t) => t.project_id === "p4")],
+    };
+  }
+  return { ...db, teams: db.teams.map((t) => (t.invite_code || isOnServer(t.id) ? t : { ...t, invite_code: newCode() })) };
+}
 
 export function roleIn(db: DB, teamId: string, userId: string | null): Role | null {
   return db.team_members.find((m) => m.team_id === teamId && m.user_id === userId)?.role ?? null;
@@ -123,7 +148,7 @@ export function reducer(state: State, action: Action): State {
       // Older versions could create a task in "รอรีวิว" with nothing submitted, which nobody could move. Put those back to work.
       const saved = action.state.db;
       const tasks = saved.tasks.map((t) => (t.status === "review" && !latestSubmission(saved, t.id) ? { ...t, status: "doing" as const } : t));
-      return { ...action.state, db: { ...saved, tasks }, hydrated: true };
+      return { ...action.state, db: withInviteCodes({ ...saved, tasks }), hydrated: true };
     }
     case "login":
       return { ...state, userId: action.userId };
@@ -132,7 +157,7 @@ export function reducer(state: State, action: Action): State {
     case "sessionEnded":
       return isOnServer(me) ? { ...state, userId: null } : state;
     case "reset": {
-      const seed = createSeed();
+      const seed = withInviteCodes(createSeed());
       if (!isOnServer(me)) return { db: seed, userId: DEMO_USER_ID, hydrated: true };
       return { ...state, db: { ...seed, profiles: [...seed.profiles, ...db.profiles.filter((p) => p.id === me)] } };
     }
@@ -167,10 +192,22 @@ export function reducer(state: State, action: Action): State {
       };
 
     case "createTeam": {
-      const team = { id: uid(), name: action.name, description: action.description, owner_id: me, created_at: now() };
+      const team = { id: uid(), name: action.name, description: action.description, owner_id: me, created_at: now(), invite_code: newCode() };
       const next: DB = { ...db, teams: [...db.teams, team], team_members: [...db.team_members, { id: uid(), team_id: team.id, user_id: me, role: "owner" }] };
       return { ...state, db: log(next, team.id, me, "created_team", team.name) };
     }
+
+    // The next two mirror join_team() and reset_invite_code() in schema.sql.
+    case "joinTeam": {
+      const team = teamByCode(db, action.code);
+      if (!team || roleIn(db, team.id, me)) return state;
+      const next: DB = { ...db, team_members: [...db.team_members, { id: uid(), team_id: team.id, user_id: me, role: "member" }] };
+      return { ...state, db: log(next, team.id, me, "joined_team", team.name) };
+    }
+
+    case "resetInviteCode":
+      if (!canManage(roleIn(db, action.teamId, me))) return state;
+      return { ...state, db: { ...db, teams: db.teams.map((t) => (t.id === action.teamId ? { ...t, invite_code: newCode() } : t)) } };
 
     case "inviteMember": {
       if (!canManage(roleIn(db, action.teamId, me))) return state;

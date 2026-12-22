@@ -8,7 +8,7 @@ import { Suspense, useState } from "react";
 import { useToast } from "@/components/providers";
 import { AvatarStack, Button, EmptyState, Field, inputClass, Modal, PageHeader, Panel, PanelTitle } from "@/components/ui";
 import { ProjectCard } from "@/components/widgets";
-import { isOnServer, useStore } from "@/lib/store";
+import { DEMO_JOIN_CODE, isOnServer, teamByCode, useStore } from "@/lib/store";
 import { supabase, teamError } from "@/lib/supabase";
 import { ROLE_LABEL } from "@/lib/types";
 import { cn, projectProgress } from "@/lib/utils";
@@ -62,22 +62,32 @@ function ProjectsView() {
     setForm({ name: "", description: "" });
   };
 
-  const join = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!code.trim()) return setErrors({ code: "ใส่โค้ดที่ได้จากหัวหน้าทีม" });
-    setErrors({}); // so a second wrong try shakes the field again
-    setBusy(true);
-    const { data: teamId, error } = await supabase.rpc("join_team", { p_code: code });
-    if (!error) await refresh();
-    setBusy(false);
-    if (error) return setErrors({ code: teamError(error) });
+  const joined = (teamId: string) => {
     toast("เข้าร่วมทีมแล้ว");
     open(null);
     setCode("");
     router.push(`/teams/${teamId}`);
   };
 
-  const joinButton = online && <Button variant="ghost" onClick={() => open("join")}><KeyRound className="size-4" />ใส่โค้ดเข้าทีม</Button>;
+  const join = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) return setErrors({ code: "ใส่โค้ดที่ได้จากหัวหน้าทีม" });
+    if (!online) {
+      const team = teamByCode(db, code);
+      if (!team || roleIn(team.id)) return setErrors({ code: teamError(team ? { code: "23505" } : { message: "invalid code" }) });
+      dispatch({ type: "joinTeam", code });
+      return joined(team.id);
+    }
+    setErrors({}); // so a second wrong try shakes the field again
+    setBusy(true);
+    const { data: teamId, error } = await supabase.rpc("join_team", { p_code: code });
+    if (!error) await refresh();
+    setBusy(false);
+    if (error) return setErrors({ code: teamError(error) });
+    joined(teamId);
+  };
+
+  const joinButton = <Button variant="ghost" onClick={() => open("join")}><KeyRound className="size-4" />ใส่โค้ดเข้าทีม</Button>;
 
   return (
     <>
@@ -155,7 +165,7 @@ function ProjectsView() {
 
       <Modal open={modal === "join"} onClose={() => open(null)} title="เข้าทีมด้วยโค้ด">
         <form onSubmit={join} className="flex flex-col gap-4" noValidate>
-          <Field label="โค้ดเชิญ" error={errors.code} hint="ขอโค้ด 8 ตัวจากเจ้าของทีมหรือแอดมิน">
+          <Field label="โค้ดเชิญ" error={errors.code} hint={online ? "ขอโค้ด 8 ตัวจากเจ้าของทีมหรือแอดมิน" : `บัญชีเดโมลองใส่ ${DEMO_JOIN_CODE.slice(0, 4)}-${DEMO_JOIN_CODE.slice(4)} เพื่อเข้าทีม Design System`}>
             {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!errors.code} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} className={`${inputClass} font-mono uppercase tracking-widest`} placeholder="XXXX-XXXX" value={code} onChange={(e) => { setCode(e.target.value); setErrors({}); }} />}
           </Field>
           <Button type="submit" disabled={busy} className="mt-2">เข้าร่วมทีม</Button>

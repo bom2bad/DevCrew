@@ -20,6 +20,8 @@ export interface Team {
   description: string;
   owner_id: string;
   created_at: string;
+  /** Demo teams only. Real codes stay in team_invites, where only owners and admins can read them. */
+  invite_code?: string;
 }
 
 export interface TeamMember {

@@ -11,6 +11,8 @@ const day = (offset: number) => {
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 export const DEMO_USER_ID = "u1";
+/** Joins "Design System", the one demo team the demo user is not in yet. */
+export const DEMO_JOIN_CODE = "CREW2345";
 
 /** Tiny SVG "screenshot" used as the preview of seeded image attachments (no real file in the demo). */
 function mockShot(accent: string, ctaHeight: number) {
@@ -31,6 +33,7 @@ export function createSeed(): DB {
       { id: "t1", name: "Web Platform", description: "ทีมพัฒนาเว็บแอป DevCrew", owner_id: "u1", created_at: ago(60 * 24 * 45) },
       { id: "t2", name: "Mobile Squad", description: "ทีมแอปมือถือ iOS และ Android", owner_id: "u5", created_at: ago(60 * 24 * 40) },
       { id: "t3", name: "API & Data", description: "ทีม Backend ดูแล Public API และฐานข้อมูล", owner_id: "u4", created_at: ago(60 * 24 * 10) },
+      { id: "t4", name: "Design System", description: "ทีมดูแลสี ฟอนต์ และคอมโพเนนต์กลาง", owner_id: "u2", created_at: ago(60 * 24 * 20), invite_code: DEMO_JOIN_CODE },
     ],
     team_members: [
       { id: "m1", team_id: "t1", user_id: "u1", role: "owner" },
@@ -42,13 +45,18 @@ export function createSeed(): DB {
       { id: "m7", team_id: "t3", user_id: "u4", role: "owner" },
       { id: "m8", team_id: "t3", user_id: "u1", role: "member" },
       { id: "m9", team_id: "t3", user_id: "u5", role: "member" },
+      { id: "m10", team_id: "t4", user_id: "u2", role: "owner" },
+      { id: "m11", team_id: "t4", user_id: "u3", role: "member" },
     ],
     projects: [
       { id: "p1", team_id: "t1", name: "DevCrew Web App", description: "เว็บแอปจัดการงานและรีวิวของทีม", status: "active", deadline: day(18) },
       { id: "p2", team_id: "t2", name: "Mobile App v1.0", description: "ปล่อยแอปเวอร์ชันแรกขึ้น App Store และ Play Store", status: "done", deadline: day(-9) },
       { id: "p3", team_id: "t3", name: "Public API v2", description: "REST API เวอร์ชันใหม่ พร้อมเอกสาร OpenAPI", status: "active", deadline: day(30) },
+      { id: "p4", team_id: "t4", name: "Component Library", description: "ชุดปุ่ม ฟอร์ม และการ์ดที่ทุกทีมใช้ร่วมกัน", status: "active", deadline: day(21) },
     ],
     tasks: [
+      { id: "k20", project_id: "p4", assignee_id: "u2", title: "กำหนดชุดสีสำหรับธีมสว่าง", description: "ตรวจ contrast ให้ผ่าน AA", status: "doing", priority: "medium", due_date: day(4), created_at: ago(60 * 24 * 3) },
+      { id: "k21", project_id: "p4", assignee_id: null, title: "เขียนตัวอย่างการใช้ปุ่ม", description: "ครบทุกขนาดและทุกสถานะ", status: "todo", priority: "low", due_date: day(8), created_at: ago(60 * 24 * 2) },
       // รอดำเนินการ
       { id: "k1", project_id: "p1", assignee_id: "u2", title: "ออกแบบ Flow Onboarding", description: "สมัคร → สร้างทีม → เชิญเพื่อนร่วมทีม", status: "todo", priority: "medium", due_date: day(3), created_at: ago(60 * 24 * 4) },
       { id: "k2", project_id: "p1", assignee_id: "u1", title: "Refactor Dashboard เป็น Server Component", description: "ลด bundle ฝั่ง client และโหลดข้อมูลบน server", status: "todo", priority: "low", due_date: day(5), created_at: ago(60 * 24 * 3) },
