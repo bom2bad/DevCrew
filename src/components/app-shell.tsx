@@ -82,11 +82,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="mt-auto flex flex-col gap-3">
-          {/* Shortcut hint instead of an upsell: devs expect a keyboard path to everything */}
-          <p className="flex items-center justify-between rounded-xl border border-line px-3 py-2.5 text-xs text-muted">
-            ค้นหางานและสมาชิก
-            <kbd className="rounded-md border border-line bg-panel-2 px-1.5 py-0.5 font-mono text-[11px] text-text">Ctrl K</kbd>
-          </p>
           <div className="flex items-center gap-1 rounded-2xl border border-line bg-panel p-2.5">
             <Link href="/settings" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-0.5 transition hover:opacity-90" aria-label="ตั้งค่าบัญชี">
               <Avatar user={me} size={36} />

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { moveBlockReason, useStore } from "@/lib/store";
 import { PRIORITY_LABEL, STATUS_LABEL, type Priority, type TaskStatus } from "@/lib/types";
 import { dueLabel, formatDate, timeAgo, toDateInput } from "@/lib/utils";
-import { commentSchema } from "@/lib/validations";
+import { commentSchema, dateSchema } from "@/lib/validations";
 import { useToast } from "./providers";
 import { ReviewSection } from "./submission";
 import { Avatar, Button, inputClass, StatusPill } from "./ui";
@@ -18,6 +18,13 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
   const toast = useToast();
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  // A half-written comment belongs to one task: clear it when another task opens.
+  const [draftFor, setDraftFor] = useState(taskId);
+  if (taskId && taskId !== draftFor) {
+    setDraftFor(taskId);
+    setText("");
+    setError("");
+  }
 
   const task = db.tasks.find((t) => t.id === taskId);
   const project = task && db.projects.find((p) => p.id === task.project_id);
@@ -94,7 +101,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
                 <dt className="text-muted">กำหนดส่ง</dt>
                 <dd>
                   <input type="date" aria-label="กำหนดส่ง" value={toDateInput(task.due_date)} className={selectClass}
-                    onChange={(e) => e.target.value && dispatch({ type: "updateTask", taskId: task.id, patch: { due_date: new Date(e.target.value + "T12:00:00").toISOString() } })} />
+                    onChange={(e) => dateSchema.safeParse(e.target.value).success && dispatch({ type: "updateTask", taskId: task.id, patch: { due_date: new Date(e.target.value + "T12:00:00").toISOString() } })} />
                 </dd>
               </dl>
               <p className="mt-2 text-right text-xs text-muted">{formatDate(task.due_date)} · {task.status === "done" ? "เสร็จแล้ว" : dueLabel(task.due_date)}</p>

@@ -16,6 +16,7 @@ create table profiles (
   username   text not null check (char_length(username) between 2 and 30),
   email      text not null unique,
   avatar_url text,
+  color      text not null default '#86efac' check (color ~ '^#[0-9a-f]{6}$'), -- avatar colour
   title      text check (char_length(title) <= 40), -- position in the crew, e.g. 'Developer'
   created_at timestamptz not null default now()
 );
@@ -103,9 +104,8 @@ create table submissions (
   feedback     text not null default '' check (char_length(feedback) <= 1000),
   created_at   timestamptz not null default now(),
   unique (task_id, version),
-  -- a revision request must say what to fix, and nobody approves their own work
-  check (status <> 'revision_requested' or char_length(feedback) >= 5),
-  check (reviewer_id is null or reviewer_id <> submitter_id)
+  -- a revision request must say what to fix (who may review is checked in review_submission)
+  check (status <> 'revision_requested' or char_length(feedback) >= 5)
 );
 
 -- File metadata; the bytes live in the private "submissions" Storage bucket at <team_id>/<submission_id>/<file name>.
@@ -173,6 +173,31 @@ language sql stable security definer set search_path = public as $$
   );
 $$;
 
+-- Every new account gets a profile; all other tables point to it.
+create or replace function handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n text := left(coalesce(nullif(trim(new.raw_user_meta_data ->> 'username'), ''), split_part(new.email, '@', 1)), 30);
+begin
+  insert into profiles (id, username, email)
+    values (new.id, case when char_length(n) >= 2 then n else 'user-' || left(new.id::text, 8) end, new.email);
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function handle_new_user();
+
+-- Invite by exact email. A function, so nobody needs read access to other people's emails.
+create or replace function invite_member(p_team uuid, p_email text) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid;
+begin
+  if not is_manager(p_team) then raise exception 'only owners and admins can invite'; end if;
+  select id into uid from profiles where lower(email) = lower(trim(p_email));
+  if uid is null then raise exception 'no account uses this email'; end if;
+  insert into team_members (team_id, user_id, role) values (p_team, uid, 'member');
+  insert into activity_logs (team_id, actor_id, action, target)
+    select p_team, uid, 'joined_team', name from teams where id = p_team;
+end $$;
+
 -- ---------- Review workflow ----------
 -- Task status may only enter "review"/"done" (or leave "review") through these functions,
 -- so "submitted" can never be mistaken for "done". The guard trigger enforces it for direct updates.
@@ -228,7 +253,10 @@ begin
   select * into t from tasks where id = s.task_id;
   team := team_of_project(t.project_id);
   if not is_manager(team) then raise exception 'only owners and admins review work'; end if;
-  if s.submitter_id = auth.uid() then raise exception 'you cannot review your own submission'; end if;
+  -- Your own work: only when the team has no other owner/admin to review it.
+  if s.submitter_id = auth.uid() and exists (
+    select 1 from team_members where team_id = team and user_id <> auth.uid() and role in ('owner', 'admin')
+  ) then raise exception 'you cannot review your own submission'; end if;
   if s.status not in ('submitted', 'in_review') then raise exception 'submission already reviewed'; end if;
   if s.id <> (select id from submissions where task_id = s.task_id order by version desc limit 1) then
     raise exception 'only the latest version can be reviewed';
@@ -269,24 +297,28 @@ alter table direct_messages enable row level security;
 alter table submissions      enable row level security;
 alter table submission_files enable row level security;
 
--- profiles: anyone signed in can look people up (needed for invites); only edit yourself
-create policy "profiles read"   on profiles for select to authenticated using (true);
+-- profiles: see yourself and your teammates; only edit yourself, and never the email (invites are matched on it)
+create policy "profiles read"   on profiles for select to authenticated using (id = auth.uid() or shares_team(id));
 create policy "profiles update" on profiles for update to authenticated using (id = auth.uid());
+revoke update on profiles from authenticated;
+grant update (username, avatar_url, color, title) on profiles to authenticated;
 
 -- teams: members read; anyone creates (as owner); owner updates/deletes
-create policy "teams read"   on teams for select to authenticated using (is_member(id));
+create policy "teams read"   on teams for select to authenticated using (is_member(id) or owner_id = auth.uid());
 create policy "teams insert" on teams for insert to authenticated with check (owner_id = auth.uid());
 create policy "teams update" on teams for update to authenticated using (owner_id = auth.uid());
 create policy "teams delete" on teams for delete to authenticated using (owner_id = auth.uid());
 
--- team_members: members see the roster; managers invite; owner changes roles
+-- team_members: members see the roster; people join through invite_member(); the owner changes roles.
+-- The owner row is added once by the creator and can't be handed out, changed or removed.
 create policy "members read"   on team_members for select to authenticated using (is_member(team_id));
 create policy "members insert" on team_members for insert to authenticated
-  with check (is_manager(team_id) or (user_id = auth.uid() and role = 'owner'
-              and exists (select 1 from teams where id = team_id and owner_id = auth.uid())));
+  with check (user_id = auth.uid() and role = 'owner'
+              and exists (select 1 from teams where id = team_id and owner_id = auth.uid()));
 create policy "members update" on team_members for update to authenticated
-  using (exists (select 1 from teams where id = team_id and owner_id = auth.uid()));
-create policy "members delete" on team_members for delete to authenticated using (is_manager(team_id) or user_id = auth.uid());
+  using (role <> 'owner' and exists (select 1 from teams where id = team_id and owner_id = auth.uid()));
+create policy "members delete" on team_members for delete to authenticated
+  using (role <> 'owner' and (is_manager(team_id) or user_id = auth.uid()));
 
 -- projects: members read; managers write
 create policy "projects read"  on projects for select to authenticated using (is_member(team_id));
@@ -294,7 +326,8 @@ create policy "projects write" on projects for all    to authenticated using (is
 
 -- tasks: members read/create/update; managers delete
 create policy "tasks read"   on tasks for select to authenticated using (is_member(team_of_project(project_id)));
-create policy "tasks insert" on tasks for insert to authenticated with check (is_member(team_of_project(project_id)));
+create policy "tasks insert" on tasks for insert to authenticated
+  with check (status in ('todo', 'doing') and is_member(team_of_project(project_id)));
 create policy "tasks update" on tasks for update to authenticated using (is_member(team_of_project(project_id)));
 create policy "tasks delete" on tasks for delete to authenticated using (is_manager(team_of_project(project_id)));
 
@@ -317,11 +350,12 @@ grant update (read_at) on direct_messages to authenticated;
 -- submissions: the whole team can read (so everyone sees progress); writes only through the functions above
 create policy "submissions read" on submissions for select to authenticated using (is_member(team_of_task(task_id)));
 
--- submission_files: team reads; the sender attaches files to their own submission while it is still waiting
+-- submission_files: team reads; the sender attaches files to their own submission until it is decided
+-- (files upload after submit_work, and a reviewer may open the task before the last one is done)
 create policy "files read" on submission_files for select to authenticated
   using (exists (select 1 from submissions s where s.id = submission_id and is_member(team_of_task(s.task_id))));
 create policy "files insert" on submission_files for insert to authenticated
-  with check (exists (select 1 from submissions s where s.id = submission_id and s.submitter_id = auth.uid() and s.status = 'submitted'));
+  with check (exists (select 1 from submissions s where s.id = submission_id and s.submitter_id = auth.uid() and s.status in ('submitted', 'in_review')));
 
 -- ---------- Storage: private bucket for submitted files ----------
 insert into storage.buckets (id, name, public, file_size_limit)

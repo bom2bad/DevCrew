@@ -17,17 +17,20 @@ export const teamSchema = z.object({
   description: z.string().trim().max(200, "คำอธิบายยาวเกิน 200 ตัวอักษร"),
 });
 
+/** YYYY-MM-DD only. A mistyped 5-digit year is not a valid Date and would crash the page. */
+export const dateSchema = z.iso.date("กรุณาเลือกวันกำหนดส่งให้ถูกต้อง");
+
 export const projectSchema = z.object({
   name: z.string().trim().min(3, "ชื่อโปรเจกต์ต้องมีอย่างน้อย 3 ตัวอักษร").max(80),
   description: z.string().trim().max(300),
-  deadline: z.string().min(1, "กรุณาเลือกวันกำหนดส่ง"),
+  deadline: dateSchema,
 });
 
 export const taskSchema = z.object({
   title: z.string().trim().min(3, "ชื่องานต้องมีอย่างน้อย 3 ตัวอักษร").max(120),
   description: z.string().trim().max(500),
   priority: z.enum(["low", "medium", "high"]),
-  due_date: z.string().min(1, "กรุณาเลือกวันกำหนดส่ง"),
+  due_date: dateSchema,
   assignee_id: z.string().nullable(),
 });
 
@@ -56,7 +59,3 @@ export const submissionSchema = z
     fileCount: z.number().max(5, "แนบไฟล์ได้ไม่เกิน 5 ไฟล์"),
   })
   .refine((v) => v.links.length > 0 || v.fileCount > 0, { message: "แนบไฟล์หรือลิงก์อย่างน้อย 1 อย่าง", path: ["attachments"] });
-
-export const reviewSchema = z.object({
-  feedback: z.string().trim().max(1000, "ความคิดเห็นยาวเกิน 1,000 ตัวอักษร"),
-});

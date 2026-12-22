@@ -18,11 +18,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2800);
   }, []);
 
+  const onSaveError = useCallback(() => push("บันทึกไม่สำเร็จ พื้นที่ในเบราว์เซอร์อาจเต็ม การเปลี่ยนแปลงล่าสุดจะหายเมื่อปิดหน้านี้"), [push]);
+
   return (
     // reducedMotion="user": every motion animation is skipped automatically
     // when the OS "reduce motion" setting is on.
     <MotionConfig reducedMotion="user" transition={{ type: "spring", stiffness: 380, damping: 32 }}>
-      <StoreProvider>
+      <StoreProvider onSaveError={onSaveError}>
         <ToastContext.Provider value={push}>
           {children}
           <div aria-live="polite" className="pointer-events-none fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2">

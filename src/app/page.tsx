@@ -70,7 +70,7 @@ const FEATURES = [
   { icon: SquareKanban, title: "บอร์ดงานของทั้งทีม", text: "เห็นทันทีว่างานไหนค้างและใครทำอะไร ลากการ์ดหรือกด ⋮ เพื่อเปลี่ยนสถานะ พร้อมปฏิทินเดดไลน์ทุกโปรเจกต์" },
   { icon: GitPullRequest, title: "รีวิวก่อนปิดงาน", text: "แนบลิงก์ PR, Figma หรือไฟล์ แล้วรับ feedback เป็นรอบๆ งานจะ “เสร็จ” ได้ก็ต่อเมื่อผ่านรีวิวแล้ว" },
   { icon: Activity, title: "ประวัติว่าใครทำอะไร", text: "ทุกการสร้าง ย้าย รีวิว และคอมเมนต์ถูกบันทึก ไม่ต้องย้อนไล่อ่านแชต" },
-  { icon: ShieldCheck, title: "สิทธิ์ตามบทบาท", text: "Owner, Admin และ Member ทำได้ต่างกัน บังคับด้วย Row Level Security คนนอกทีมมองไม่เห็นข้อมูลของทีม" },
+  { icon: ShieldCheck, title: "สิทธิ์ตามบทบาท", text: "Owner, Admin และ Member ทำได้ต่างกัน ระบบตรวจสิทธิ์ก่อนทุกการเปลี่ยนแปลง คนนอกทีมมองไม่เห็นข้อมูลของทีม" },
 ];
 
 export default function Landing() {
@@ -149,7 +149,7 @@ export default function Landing() {
       </main>
 
       <footer className="relative border-t border-line py-8 text-center text-sm text-muted">
-        DevCrew · โปรเจกต์ Portfolio — Next.js, TypeScript, Tailwind CSS, Supabase
+        DevCrew · โปรเจกต์ Portfolio — Next.js, TypeScript, Tailwind CSS
       </footer>
     </div>
   );

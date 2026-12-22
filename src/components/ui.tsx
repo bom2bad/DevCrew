@@ -26,7 +26,7 @@ export function Button({ variant = "primary", size = "md", className, ...props }
 }
 
 /* ---------- Panel: the rounded section container used everywhere ---------- */
-export function Panel({ className, children, ...rest }: React.HTMLAttributes<HTMLElement> & { as?: "section" | "div" }) {
+export function Panel({ className, children, ...rest }: React.HTMLAttributes<HTMLElement>) {
   return (
     <section {...rest} className={cn("rounded-2xl border border-line bg-panel p-5 sm:p-6", className)}>
       {children}

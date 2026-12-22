@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { moveBlockReason, reducer, type Action, type State } from "./rules.ts";
+import type { DB, Role } from "./types.ts";
+import { projectSchema, taskSchema } from "./validations.ts";
+
+/** One team, one project. Actions run as whoever is named first. */
+function setup(roles: Record<string, Role>) {
+  const db: DB = {
+    profiles: Object.keys(roles).map((id) => ({ id, username: id, email: `${id}@example.com`, color: "#86efac" })),
+    teams: [{ id: "t", name: "Team", description: "", owner_id: "own", created_at: "" }],
+    team_members: Object.entries(roles).map(([id, role]) => ({ id, team_id: "t", user_id: id, role })),
+    projects: [{ id: "p", team_id: "t", name: "Project", description: "", status: "active", deadline: "" }],
+    tasks: [], comments: [], activity_logs: [], messages: [], submissions: [],
+  };
+  let state: State = { db, userId: null, hydrated: true };
+  const as = (userId: string, action: Action) => { state = reducer({ ...state, userId }, action); return state.db; };
+  const add = (status: "todo" | "doing" | "review" | "done") =>
+    as("own", { type: "createTask", projectId: "p", title: "Task", description: "", priority: "low", due_date: "2027-01-05", assignee_id: null, status });
+  const submit = (userId: string) =>
+    as(userId, { type: "submitWork", taskId: state.db.tasks[0].id, note: "finished", links: ["https://example.com"], files: [] });
+  const approve = (userId: string) =>
+    as(userId, { type: "reviewSubmission", submissionId: state.db.submissions[0].id, decision: "approve", feedback: "" });
+  return { as, add, submit, approve };
+}
+
+test("a task can't be created in review or done", () => {
+  const { add } = setup({ own: "owner" });
+  assert.equal(add("review").tasks.length, 0);
+  assert.equal(add("done").tasks.length, 0);
+  assert.equal(add("todo").tasks.length, 1);
+  assert.equal(add("doing").tasks.length, 2);
+});
+
+test("a task can't be moved straight to review or done", () => {
+  const { add } = setup({ own: "owner" });
+  const db = add("doing");
+  assert.ok(moveBlockReason(db, db.tasks[0], "review", "own"));
+  assert.ok(moveBlockReason(db, db.tasks[0], "done", "own"));
+  assert.equal(moveBlockReason(db, db.tasks[0], "todo", "own"), null);
+});
+
+test("the only owner/admin can approve their own work", () => {
+  const { add, submit, approve } = setup({ own: "owner", mem: "member" });
+  add("doing");
+  assert.equal(submit("own").tasks[0].status, "review");
+  assert.equal(approve("own").tasks[0].status, "done");
+});
+
+test("with another admin in the team, someone else must approve", () => {
+  const { add, submit, approve } = setup({ own: "owner", adm: "admin" });
+  add("doing");
+  submit("own");
+  assert.equal(approve("own").tasks[0].status, "review");
+  assert.equal(approve("adm").tasks[0].status, "done");
+});
+
+test("a member can never approve, not even their own work", () => {
+  const { add, submit, approve } = setup({ own: "owner", mem: "member" });
+  add("doing");
+  submit("mem");
+  assert.equal(approve("mem").tasks[0].status, "review");
+  assert.equal(approve("own").tasks[0].status, "done");
+});
+
+test("loading repairs a task left in review with nothing submitted", () => {
+  const { add, as } = setup({ own: "owner" });
+  const db = add("doing");
+  const broken = { ...db, tasks: [{ ...db.tasks[0], status: "review" as const }] };
+  assert.equal(as("own", { type: "hydrate", state: { db: broken, userId: "own" } }).tasks[0].status, "doing");
+});
+
+test("dates must be real YYYY-MM-DD dates", () => {
+  const task = { title: "Task", description: "", priority: "low", assignee_id: null };
+  assert.ok(taskSchema.safeParse({ ...task, due_date: "2027-01-05" }).success);
+  for (const bad of ["20261-01-05", "2027-02-30", ""]) {
+    assert.equal(taskSchema.safeParse({ ...task, due_date: bad }).success, false, bad);
+    assert.equal(projectSchema.safeParse({ name: "Project", description: "", deadline: bad }).success, false, bad);
+  }
+});

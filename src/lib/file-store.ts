@@ -31,6 +31,13 @@ export const saveFile = (id: string, file: Blob) => run("readwrite", (s) => { s.
 export const getFile = (id: string) => run<Blob>("readonly", (s) => s.get(id));
 export const deleteFiles = (ids: string[]) => run("readwrite", (s) => { ids.forEach((id) => s.delete(id)); });
 
+/** Deletes every stored file whose id is not in the list. */
+export const keepOnlyFiles = (ids: string[]) => run("readwrite", (s) => {
+  const keep = new Set<IDBValidKey>(ids);
+  const keys = s.getAllKeys();
+  keys.onsuccess = () => keys.result.forEach((k) => { if (!keep.has(k)) s.delete(k); });
+});
+
 /** Small JPEG thumbnail (max 480px) so image submissions can be previewed from the list without loading the file. */
 export async function makeThumbnail(file: File, max = 480): Promise<string | undefined> {
   if (!file.type.startsWith("image/") || file.type === "image/svg+xml") return undefined;

@@ -284,15 +284,16 @@ function SubmitForm({ task, version, onDone }: { task: Task; version: number; on
 /* ---------- Reviewer actions ---------- */
 
 function ReviewActions({ sub }: { sub: Submission }) {
-  const { dispatch } = useStore();
+  const { me, dispatch } = useStore();
   const toast = useToast();
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
 
   // Opening a submission moves it from "ส่งแล้ว" to "กำลังรีวิว", so the sender knows someone is on it.
+  // Your own work stays "ส่งแล้ว", so you can still withdraw it.
   useEffect(() => {
-    if (sub.status === "submitted") dispatch({ type: "startReview", submissionId: sub.id });
-  }, [sub.id, sub.status, dispatch]);
+    if (sub.status === "submitted" && sub.submitter_id !== me?.id) dispatch({ type: "startReview", submissionId: sub.id });
+  }, [sub.id, sub.status, sub.submitter_id, me?.id, dispatch]);
 
   const decide = (decision: "approve" | "revise") => {
     if (decision === "revise" && feedback.trim().length < 5) return setError("บอกสิ่งที่ต้องแก้อย่างน้อย 5 ตัวอักษร เพื่อให้สมาชิกแก้ได้ตรงจุด");
@@ -304,7 +305,7 @@ function ReviewActions({ sub }: { sub: Submission }) {
     <div className="mt-3 rounded-xl border border-warn/35 bg-warn/[0.06] p-4">
       <p className="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck className="size-4 text-warn-fg" aria-hidden />รีวิวงานนี้</p>
       <label htmlFor="fb" className="sr-only">ความคิดเห็นถึงผู้ส่ง</label>
-      <textarea id="fb" rows={3} value={feedback} onChange={(e) => { setFeedback(e.target.value); setError(""); }}
+      <textarea id="fb" rows={3} maxLength={1000} value={feedback} onChange={(e) => { setFeedback(e.target.value); setError(""); }}
         placeholder="ความคิดเห็น (จำเป็นเมื่อขอให้แก้ไข)" aria-invalid={!!error}
         className="mt-2 w-full resize-y rounded-xl border border-line bg-base px-3.5 py-2.5 text-sm outline-none transition focus:border-brand/60" />
       {error && <p role="alert" className="mt-1 text-xs text-danger-fg">{error}</p>}
@@ -354,7 +355,9 @@ export function ReviewSection({ task }: { task: Task }) {
           <p className="mb-2 text-xs text-muted">
             {latest.status === "in_review"
               ? <>{db.profiles.find((p) => p.id === latest.reviewer_id)?.username} กำลังรีวิว</>
-              : <>รอ {reviewers.join(" หรือ ") || "หัวหน้าทีม"} รีวิว</>}
+              : mayReview && latest.submitter_id === me?.id
+                ? <>ทีมนี้ไม่มีเจ้าของหรือแอดมินคนอื่น คุณจึงอนุมัติงานของตัวเองได้</>
+                : <>รอ {reviewers.join(" หรือ ") || "หัวหน้าทีม"} รีวิว</>}
           </p>
           <SubmissionCard sub={latest} />
           {mayReview && <ReviewActions sub={latest} />}

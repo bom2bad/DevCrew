@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors,
+  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors,
   type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import { AnimatePresence, motion } from "motion/react";
@@ -106,7 +106,7 @@ function DraggableCard({ task, onOpen }: { task: Task; onOpen: (id: string) => v
     <motion.li layout layoutId={task.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: isDragging ? 0.35 : 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className="relative">
       <button ref={setNodeRef} {...listeners} {...attributes} onClick={() => onOpen(task.id)}
         aria-label={`${task.title}, ${STATUS_LABEL[task.status]}. กด Enter เพื่อเปิด หรือลากเพื่อย้ายสถานะ`}
-        className="block w-full cursor-grab touch-none rounded-xl transition-transform duration-200 hover:-translate-y-0.5 active:cursor-grabbing [&:hover>div]:border-accent/50">
+        className="block w-full cursor-grab touch-manipulation rounded-xl transition-transform duration-200 hover:-translate-y-0.5 active:cursor-grabbing [&:hover>div]:border-accent/50">
         <CardBody task={task} />
       </button>
       <CardMenu task={task} onOpen={onOpen} />
@@ -144,8 +144,8 @@ export function KanbanBoard({ tasks, onOpen, onAdd }: { tasks: Task[]; onOpen: (
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), // a plain click still opens the card
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), // a plain click still opens the card
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }), // press and hold to drag; a swipe scrolls
     useSensor(KeyboardSensor),
   );
 
@@ -163,7 +163,8 @@ export function KanbanBoard({ tasks, onOpen, onAdd }: { tasks: Task[]; onOpen: (
     <DndContext sensors={sensors} onDragStart={onStart} onDragEnd={onEnd} onDragCancel={() => setActiveId(null)}>
       <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 xl:grid xl:grid-cols-4 xl:overflow-visible">
         {COLUMNS.map((s) => (
-          <Column key={s} status={s} tasks={tasks.filter((t) => t.status === s)} onOpen={onOpen} onAdd={onAdd} />
+          <Column key={s} status={s} tasks={tasks.filter((t) => t.status === s)} onOpen={onOpen}
+            onAdd={s === "todo" || s === "doing" ? onAdd : undefined} /> // review and done are only reached through submit / approve
         ))}
       </div>
       <DragOverlay dropAnimation={{ duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}>

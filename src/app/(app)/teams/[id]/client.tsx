@@ -63,8 +63,6 @@ export default function TeamDetailPage() {
     close();
   };
 
-  const outsiders = db.profiles.filter((p) => !members.some((m) => m.user_id === p.id));
-
   return (
     <>
       <Link href="/projects" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-text"><ArrowLeft className="size-4" />โปรเจกต์และทีม</Link>
@@ -180,9 +178,8 @@ export default function TeamDetailPage() {
       <Modal open={modal === "invite"} onClose={close} title="เชิญสมาชิกเข้าทีม">
         <form onSubmit={invite} className="flex flex-col gap-4" noValidate>
           <Field label="อีเมลของเพื่อนร่วมทีม" error={errors.email} hint="ต้องเป็นอีเมลที่สมัครสมาชิก DevCrew แล้ว">
-            {(fid, d) => <input id={fid} type="email" list="people" aria-describedby={d} aria-invalid={!!errors.email} className={inputClass} placeholder="teammate@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({}); }} />}
+            {(fid, d) => <input id={fid} type="email" aria-describedby={d} aria-invalid={!!errors.email} className={inputClass} placeholder="teammate@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({}); }} />}
           </Field>
-          <datalist id="people">{outsiders.map((p) => <option key={p.id} value={p.email}>{p.username}</option>)}</datalist>
           <Button type="submit" className="mt-2">เชิญเข้าทีม</Button>
         </form>
       </Modal>
