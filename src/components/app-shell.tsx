@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useStore } from "@/lib/store";
+import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Logo } from "./brand";
 import { Topbar } from "./topbar";
@@ -90,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="block truncate text-xs text-muted">{me.title ?? "สมาชิก"}{teamName && ` · ${teamName}`}</span>
               </span>
             </Link>
-            <button onClick={() => { dispatch({ type: "logout" }); router.push("/"); }} aria-label="ออกจากระบบ"
+            <button onClick={() => { supabase.auth.signOut({ scope: "local" }); dispatch({ type: "logout" }); router.push("/"); }} aria-label="ออกจากระบบ"
               className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-panel-2 hover:text-danger-fg">
               <LogOut className="size-4" />
             </button>

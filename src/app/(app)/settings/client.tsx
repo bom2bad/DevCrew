@@ -4,7 +4,8 @@ import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/components/providers";
 import { Avatar, Button, Field, inputClass, PageHeader } from "@/components/ui";
-import { useStore } from "@/lib/store";
+import { isRealUser, useStore } from "@/lib/store";
+import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { POSITION_SUGGESTIONS } from "@/lib/types";
 import { registerSchema } from "@/lib/validations";
@@ -21,11 +22,16 @@ export default function SettingsPage() {
 
   if (!me) return null;
 
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const r = registerSchema.shape.username.safeParse(username);
     if (!r.success) return setError(r.error.issues[0].message);
-    dispatch({ type: "updateProfile", username: r.data, title: title.trim().slice(0, 40), color });
+    const position = title.trim().slice(0, 40);
+    if (isRealUser(me.id)) {
+      const { error } = await supabase.from("profiles").update({ username: r.data, title: position || null, color }).eq("id", me.id);
+      if (error) return setError("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
+    }
+    dispatch({ type: "updateProfile", username: r.data, title: position, color });
     setError("");
     toast("บันทึกโปรไฟล์แล้ว");
   };
@@ -68,7 +74,7 @@ export default function SettingsPage() {
 
         <section className="rounded-2xl border border-line bg-panel p-6">
           <h2 className="font-semibold">ข้อมูลเดโม</h2>
-          <p className="mt-1 text-sm text-muted">เวอร์ชันนี้เก็บข้อมูลไว้ในเบราว์เซอร์ (localStorage) ล้างแล้วจะกลับไปเป็นข้อมูลตัวอย่างและเข้าสู่ระบบเป็น &quot;Bom&quot;</p>
+          <p className="mt-1 text-sm text-muted">{isRealUser(me.id) ? "บัญชีและโปรไฟล์ของคุณอยู่บนเซิร์ฟเวอร์แล้ว แต่ทีม งาน และแชทยังเก็บไว้ในเบราว์เซอร์นี้ ล้างแล้วทีมและงานที่สร้างไว้จะหายไป" : "เวอร์ชันนี้เก็บข้อมูลไว้ในเบราว์เซอร์ (localStorage) ล้างแล้วจะกลับไปเป็นข้อมูลตัวอย่างและเข้าสู่ระบบเป็น \"Bom\""}</p>
           <Button variant="ghost" className="mt-4" onClick={() => { if (confirm("ล้างข้อมูลทั้งหมดและกลับไปเป็นข้อมูลตัวอย่าง?")) { dispatch({ type: "reset" }); toast("รีเซ็ตข้อมูลเดโมแล้ว"); } }}>
             <RotateCcw className="size-4" />รีเซ็ตข้อมูลเดโม
           </Button>

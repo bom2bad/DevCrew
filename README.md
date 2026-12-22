@@ -17,7 +17,7 @@
 
 ## ฟีเจอร์ที่ใช้งานได้ในเวอร์ชันนี้
 
-- **เข้าสู่ระบบ / สมัครสมาชิก** พร้อม validation ทั้งฟอร์ม และปุ่ม "ลองใช้งานด้วยบัญชีเดโม"
+- **เข้าสู่ระบบ / สมัครสมาชิกจริง** ด้วย Supabase Auth (ยืนยันอีเมลก่อนใช้งาน) พร้อม validation ทั้งฟอร์ม และปุ่ม "ลองใช้งานด้วยบัญชีเดโม"
 - **Protected routes**: ถ้ายังไม่เข้าสู่ระบบจะถูกพากลับไปหน้า `/login`
 - **หน้าหลัก**: ทักทายพร้อมงานที่ใกล้กำหนดที่สุด การ์ดสถิติพร้อม sparkline กระดานงาน โปรเจกต์ของฉัน ปฏิทินกำหนดส่ง และกิจกรรมล่าสุด
 - **ธีมมืด / สว่าง**: สลับได้จากแถบบน ระบบจำค่าไว้และไม่กระพริบตอนเปิดหน้า
@@ -47,7 +47,7 @@
 | Drag & drop | @dnd-kit/core |
 | Validation | Zod (มี schema ชุดเดียวใช้ร่วมกันได้ทั้ง client และ server) |
 | Icons | lucide-react |
-| Database (ออกแบบไว้แล้ว) | PostgreSQL / Supabase + Row Level Security (`supabase/schema.sql`) |
+| Auth และโปรไฟล์ | Supabase (PostgreSQL + Row Level Security, `supabase/schema.sql`) ส่วนทีม งาน และแชทยังเก็บในเบราว์เซอร์ |
 
 ## การรันบนเครื่อง
 
@@ -81,6 +81,7 @@ src/
     ├── types.ts              Type ที่ตรงกับตารางในฐานข้อมูล
     ├── rules.ts              Reducer + ตรวจสิทธิ์ + activity log (มี test ใน rules.test.ts)
     ├── store.tsx             ต่อ reducer เข้ากับ React และ localStorage
+    ├── supabase.ts           ตัวเชื่อม Supabase, โหลดโปรไฟล์, ข้อความ error ตอนล็อกอิน
     ├── validations.ts        Zod schemas
     ├── file-store.ts         เก็บไฟล์ที่ส่งไว้ใน IndexedDB (แทน Supabase Storage ในเดโม)
     ├── seed.ts               ข้อมูลตัวอย่าง (วันที่คำนวณจากวันปัจจุบัน)
@@ -91,7 +92,8 @@ docs/PRESENTATION.md          สรุปแนวคิดและเหต�
 
 ## Roadmap (ขั้นต่อไป)
 
-- [ ] เชื่อม Supabase Auth และเปลี่ยนจาก `store.tsx` ไปใช้ query จริง (ทุก action ใน reducer มีคู่ของมันในตารางอยู่แล้ว)
+- [x] เชื่อม Supabase Auth และโปรไฟล์
+- [ ] ย้ายทีม งาน รีวิว และแชทจาก `store.tsx` ไปเก็บบน Supabase (ทุก action ใน reducer มีคู่ของมันในตารางอยู่แล้ว)
 - [ ] Upload รูปโปรไฟล์ไปที่ Supabase Storage
 - [ ] Realtime: ให้บอร์ดอัปเดตเองเมื่อเพื่อนในทีมย้ายการ์ด
 - [ ] E2E test ด้วย Playwright (A สร้างทีม → เชิญ B → B สร้างงาน → คนนอกทีมเปิดดูไม่ได้)

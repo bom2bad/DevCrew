@@ -1,6 +1,6 @@
 // The .ts extension lets Node run this file directly in the tests.
 import { createSeed, DEMO_USER_ID } from "./seed.ts";
-import type { ActivityAction, Attachment, DB, Priority, Role, Submission, Task, TaskStatus } from "./types";
+import type { ActivityAction, Attachment, DB, Priority, Profile, Role, Submission, Task, TaskStatus } from "./types";
 
 /*
   Local "backend" for the demo.
@@ -19,8 +19,9 @@ export interface State {
 export type Action =
   | { type: "hydrate"; state: Omit<State, "hydrated"> }
   | { type: "login"; userId: string }
-  | { type: "register"; username: string; email: string }
+  | { type: "signIn"; profile: Profile }
   | { type: "logout" }
+  | { type: "sessionEnded" }
   | { type: "reset" }
   | { type: "updateProfile"; username: string; title: string; color: string }
   | { type: "createTeam"; name: string; description: string }
@@ -43,7 +44,9 @@ export type Action =
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const now = () => new Date().toISOString();
-const PALETTE = ["#86efac", "#c4b5fd", "#fdba74", "#7dd3fc", "#f9a8d4"];
+
+/** Supabase accounts have a UUID; people in the demo data have short ids like "u1". */
+export const isRealUser = (id: string | null) => id?.length === 36;
 
 export function roleIn(db: DB, teamId: string, userId: string | null): Role | null {
   return db.team_members.find((m) => m.team_id === teamId && m.user_id === userId)?.role ?? null;
@@ -124,13 +127,15 @@ export function reducer(state: State, action: Action): State {
       return { ...state, userId: action.userId };
     case "logout":
       return { ...state, userId: null };
-    case "reset":
-      return { db: createSeed(), userId: DEMO_USER_ID, hydrated: true };
-    case "register": {
-      const id = uid();
-      const profile = { id, username: action.username, email: action.email, color: PALETTE[db.profiles.length % PALETTE.length] };
-      return { ...state, userId: id, db: { ...db, profiles: [...db.profiles, profile] } };
+    case "sessionEnded":
+      return isRealUser(me) ? { ...state, userId: null } : state;
+    case "reset": {
+      const seed = createSeed();
+      if (!isRealUser(me)) return { db: seed, userId: DEMO_USER_ID, hydrated: true };
+      return { ...state, db: { ...seed, profiles: [...seed.profiles, ...db.profiles.filter((p) => p.id === me)] } };
     }
+    case "signIn":
+      return { ...state, userId: action.profile.id, db: { ...db, profiles: [...db.profiles.filter((p) => p.id !== action.profile.id), action.profile] } };
   }
 
   // Everything below requires a signed-in user.

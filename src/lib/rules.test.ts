@@ -78,3 +78,13 @@ test("dates must be real YYYY-MM-DD dates", () => {
     assert.equal(projectSchema.safeParse({ name: "Project", description: "", deadline: bad }).success, false, bad);
   }
 });
+
+test("an ended Supabase session signs out real accounts, not the demo user", () => {
+  const db = setup({ own: "owner" }).as("own", { type: "sessionEnded" });
+  const id = "11111111-1111-4111-8111-111111111111";
+  const real = reducer({ db, userId: null, hydrated: true }, { type: "signIn", profile: { id, username: "Ann", email: "ann@example.com", color: "#86efac" } });
+  assert.equal(real.userId, id);
+  assert.equal(reducer(real, { type: "reset" }).db.profiles.filter((p) => p.id === id).length, 1);
+  assert.equal(reducer(real, { type: "sessionEnded" }).userId, null);
+  assert.equal(reducer({ ...real, userId: "u1" }, { type: "sessionEnded" }).userId, "u1");
+});

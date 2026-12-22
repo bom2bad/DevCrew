@@ -4,9 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer 
 import { keepOnlyFiles } from "./file-store";
 import { canReview, latestSubmission, reducer, roleIn, type Action, type State } from "./rules";
 import { createSeed } from "./seed";
+import { loadProfile, supabase } from "./supabase";
 import type { DB, Role, Submission } from "./types";
 
-export { canReview, canSubmit, latestSubmission, moveBlockReason, sharesTeam } from "./rules";
+export { canReview, canSubmit, isRealUser, latestSubmission, moveBlockReason, sharesTeam } from "./rules";
 export { DEMO_USER_ID } from "./seed";
 
 const STORAGE_KEY = "devcrew:v5"; // bumped when the seed data shape changes
@@ -55,7 +56,14 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
       if (e.key === STORAGE_KEY && e.newValue) dispatch({ type: "hydrate", state: JSON.parse(e.newValue) });
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+
+    // Real accounts: Supabase says who is signed in when the page opens (also after the link in the confirmation email).
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session)) dispatch({ type: "sessionEnded" });
+      // Offline: keep the profile saved in this browser.
+      else if (event === "INITIAL_SESSION") loadProfile(session!.user.id).then((profile) => dispatch({ type: "signIn", profile }), () => {});
+    });
+    return () => { window.removeEventListener("storage", onStorage); data.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {

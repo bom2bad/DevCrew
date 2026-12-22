@@ -119,7 +119,7 @@ create table submission_files (
 );
 
 -- Keep completed_at in step with status, whoever updates the row.
-create or replace function set_completed_at() returns trigger language plpgsql as $$
+create or replace function set_completed_at() returns trigger language plpgsql set search_path = public as $$
 begin
   if new.status = 'done' and (tg_op = 'INSERT' or old.status <> 'done') then
     new.completed_at := now();
@@ -201,7 +201,7 @@ end $$;
 -- ---------- Review workflow ----------
 -- Task status may only enter "review"/"done" (or leave "review") through these functions,
 -- so "submitted" can never be mistaken for "done". The guard trigger enforces it for direct updates.
-create or replace function guard_task_status() returns trigger language plpgsql as $$
+create or replace function guard_task_status() returns trigger language plpgsql set search_path = public as $$
 begin
   if new.status is distinct from old.status
      and (new.status in ('review', 'done') or old.status = 'review')
@@ -297,11 +297,22 @@ alter table direct_messages enable row level security;
 alter table submissions      enable row level security;
 alter table submission_files enable row level security;
 
+-- ---------- Privileges ----------
+-- Grants say which actions the API may try at all; the policies below then pick the rows.
+-- Signed-out visitors (anon) get nothing. Start from zero so project defaults don't matter.
+revoke all on all tables in schema public from anon, authenticated;
+grant select on all tables in schema public to authenticated;
+grant insert, update, delete on teams, team_members, projects, tasks to authenticated;
+grant insert on comments, activity_logs, direct_messages, submission_files to authenticated;
+grant update (username, avatar_url, color, title) on profiles to authenticated;
+grant update (read_at) on direct_messages to authenticated;
+revoke execute on all functions in schema public from public, anon;
+grant execute on all functions in schema public to authenticated;
+revoke execute on function handle_new_user() from authenticated; -- only the sign-up trigger runs it
+
 -- profiles: see yourself and your teammates; only edit yourself, and never the email (invites are matched on it)
 create policy "profiles read"   on profiles for select to authenticated using (id = auth.uid() or shares_team(id));
 create policy "profiles update" on profiles for update to authenticated using (id = auth.uid());
-revoke update on profiles from authenticated;
-grant update (username, avatar_url, color, title) on profiles to authenticated;
 
 -- teams: members read; anyone creates (as owner); owner updates/deletes
 create policy "teams read"   on teams for select to authenticated using (is_member(id) or owner_id = auth.uid());
@@ -344,8 +355,6 @@ create policy "activity insert" on activity_logs for insert to authenticated wit
 create policy "dm read"   on direct_messages for select to authenticated using (auth.uid() in (sender_id, recipient_id));
 create policy "dm insert" on direct_messages for insert to authenticated with check (sender_id = auth.uid() and shares_team(recipient_id));
 create policy "dm mark read" on direct_messages for update to authenticated using (recipient_id = auth.uid()) with check (recipient_id = auth.uid());
-revoke update on direct_messages from authenticated;
-grant update (read_at) on direct_messages to authenticated;
 
 -- submissions: the whole team can read (so everyone sees progress); writes only through the functions above
 create policy "submissions read" on submissions for select to authenticated using (is_member(team_of_task(task_id)));
