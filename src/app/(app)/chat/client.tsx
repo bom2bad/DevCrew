@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Check, CheckCheck, FolderKanban, Lock, MessageCircle, Search, SendHorizontal, Users } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, ChevronDown, FolderKanban, Lock, MessageCircle, Search, SendHorizontal, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -86,9 +86,11 @@ function useSections(): Section[] {
     // Teammates from teams without a project still need a place in the list.
     const listed = new Set(sections.flatMap((s) => s.rooms.map((r) => r.id)));
     const rest = people(myTeams.flatMap((t) => membersOf(t.id)).filter((id) => !listed.has(id)));
-    return rest.length ? [...sections, { id: "", name: "เพื่อนในทีมที่ยังไม่มีโปรเจกต์", rooms: rest }] : sections;
+    return rest.length ? [...sections, { id: "none", name: "เพื่อนในทีมที่ยังไม่มีโปรเจกต์", rooms: rest }] : sections;
   }, [db, me]);
 }
+/** The list and the open chat are side by side (Tailwind lg). */
+const isWide = () => window.matchMedia("(min-width: 1024px)").matches;
 const lastAt = (room: Room) => room.messages.at(-1)?.created_at ?? "";
 
 function GroupIcon({ size }: { size: number }) {
@@ -111,45 +113,103 @@ function RoomLink({ room, active }: { room: Room; active: boolean }) {
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className={cn("truncate text-xs", room.unread ? "text-text" : "text-muted")}>{last ? sender + last.body : room.hint}</span>
-          {room.unread > 0 && <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-brand px-1.5 text-[11px] font-bold leading-5 text-[#0c1a12]">{room.unread}</span>}
+          <UnreadBadge n={room.unread} />
         </div>
       </div>
     </Link>
   );
 }
 
-function RoomList({ sections, active }: { sections: Section[]; active?: Room }) {
+const unreadIn = (rooms: Room[]) => rooms.reduce((n, r) => n + r.unread, 0);
+
+function UnreadBadge({ n }: { n: number }) {
+  if (!n) return null;
+  return <span aria-label={`ยังไม่อ่าน ${n} ข้อความ`} className="grid min-w-5 shrink-0 place-items-center rounded-full bg-brand px-1.5 text-[11px] font-bold leading-5 text-[#0c1a12]">{n}</span>;
+}
+
+/** Shows the current project; click it to pick another from the list or by typing its name. */
+function ProjectPicker({ sections, current }: { sections: Section[]; current: Section }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const wanted = q.trim().toLowerCase();
-  const shown = sections
-    .map((s) => (s.name.toLowerCase().includes(wanted) ? s : { ...s, rooms: s.rooms.filter((r) => r.name.toLowerCase().includes(wanted)) }))
-    .filter((s) => s.rooms.length);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const shown = sections.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase()));
+  // Someone can be in several projects: count a chat that is already on screen only there.
+  const elsewhere = new Map(sections.flatMap((s) => s.rooms).filter((r) => !current.rooms.some((c) => c.id === r.id)).map((r) => [r.id, r]));
+
+  useEffect(() => {
+    if (!open) return;
+    if (isWide()) search.current?.focus(); // on a phone the keyboard would cover the list
+    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
+  const pick = (s: Section) => {
+    setOpen(false); button.current?.focus();
+    // Side by side, open its group at once; on a phone, show who is in it first.
+    router.push(isWide() ? s.rooms[0].href : `/chat?list=${s.id}`, { scroll: false });
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="border-b border-line p-4">
-        <h1 className="mb-3 text-xl font-bold">แชท</h1>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <label htmlFor="chat-q" className="sr-only">ค้นหาโปรเจกต์หรือชื่อคน</label>
-          <input id="chat-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาโปรเจกต์หรือชื่อคน"
-            className="min-h-10 w-full rounded-xl border border-line bg-base pl-9 pr-3 text-sm outline-none transition focus:border-brand/60" />
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        {shown.map((s) => (
-          <section key={s.id} aria-label={s.name} className="mb-3">
-            <h2 className="flex items-center gap-2 px-3 pb-1 pt-2 text-xs font-semibold text-muted"><FolderKanban className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{s.name}</span></h2>
-            <ul>{s.rooms.map((r) => <li key={r.id}><RoomLink room={r} active={r.href === active?.href} /></li>)}</ul>
-          </section>
-        ))}
-        {!shown.length && <p className="px-3 py-6 text-center text-sm text-muted">{sections.length ? "ไม่พบโปรเจกต์หรือชื่อนี้" : "เข้าร่วมทีมก่อน แล้วจะคุยกับเพื่อนในทีมได้"}</p>}
-      </div>
+    <div ref={box} className="relative">
+      <button ref={button} type="button" aria-expanded={open} onClick={() => { setQ(""); setOpen(!open); }}
+        className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-base px-3 text-left text-sm font-semibold transition hover:border-brand/60">
+        <FolderKanban className="size-4 shrink-0 text-brand-fg" aria-hidden />
+        <span className="sr-only">เลือกโปรเจกต์ ตอนนี้คือ </span>
+        <span className="min-w-0 flex-1 truncate">{current.name}</span>
+        <UnreadBadge n={unreadIn([...elsewhere.values()])} />
+        <ChevronDown className={cn("size-4 shrink-0 text-muted transition", open && "rotate-180")} aria-hidden />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}
+            className="absolute inset-x-0 top-[calc(100%+6px)] z-20 rounded-xl border border-line bg-panel p-2 shadow-2xl shadow-black/40">
+            <form className="relative" onSubmit={(e) => { e.preventDefault(); if (shown[0]) pick(shown[0]); }}>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+              <label htmlFor="chat-q" className="sr-only">ค้นหาโปรเจกต์</label>
+              <input id="chat-q" ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="พิมพ์ชื่อโปรเจกต์" autoComplete="off"
+                className="min-h-10 w-full rounded-lg border border-line bg-base pl-9 pr-3 text-sm outline-none transition focus:border-brand/60" />
+            </form>
+            <ul className="mt-2 max-h-52 overflow-y-auto">
+              {shown.map((s) => (
+                <li key={s.id}>
+                  <button type="button" onClick={() => pick(s)} aria-current={s.id === current.id ? "true" : undefined}
+                    className={cn("flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm transition", s.id === current.id ? "bg-brand/10 font-semibold" : "hover:bg-panel-2")}>
+                    <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                    <UnreadBadge n={unreadIn(s.rooms)} />
+                    {s.id === current.id && <Check className="size-4 shrink-0 text-brand-fg" aria-hidden />}
+                  </button>
+                </li>
+              ))}
+              {!shown.length && <li className="px-3 py-4 text-center text-sm text-muted">ไม่พบโปรเจกต์ชื่อนี้</li>}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-function Thread({ room }: { room: Room }) {
+function RoomList({ sections, current, active }: { sections: Section[]; current?: Section; active?: Room }) {
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="border-b border-line p-4">
+        <h1 className="mb-3 text-xl font-bold">แชท</h1>
+        {current && <ProjectPicker sections={sections} current={current} />}
+      </div>
+      {current
+        ? <ul aria-label={`แชทใน ${current.name}`} className="min-h-0 flex-1 overflow-y-auto p-2">{current.rooms.map((r) => <li key={r.id}><RoomLink room={r} active={r.id === active?.id} /></li>)}</ul>
+        : <p className="px-5 py-6 text-center text-sm text-muted">เข้าร่วมทีมก่อน แล้วจะคุยกับเพื่อนในทีมได้</p>}
+    </div>
+  );
+}
+
+function Thread({ room, listHref }: { room: Room; listHref: string }) {
   const { db, me, act } = useStore();
   const toast = useToast();
   const [text, setText] = useState("");
@@ -188,7 +248,7 @@ function Thread({ room }: { room: Room }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-        <Link href="/chat" aria-label="กลับไปรายชื่อแชท" className="grid size-9 place-items-center rounded-lg text-muted hover:bg-panel-2 hover:text-text lg:hidden">
+        <Link href={listHref} aria-label="กลับไปรายชื่อแชท" className="grid size-9 place-items-center rounded-lg text-muted hover:bg-panel-2 hover:text-text lg:hidden">
           <ArrowLeft className="size-5" />
         </Link>
         {user ? <Avatar user={user} size={40} /> : <GroupIcon size={40} />}
@@ -280,22 +340,25 @@ function ChatView() {
 
   const p = params.get("p"), u = params.get("u");
   const chosen = p || u;
-  const rooms = sections.flatMap((s) => s.rooms);
-  const active = u ? rooms.find((r) => r.href === `/chat?p=${p}&u=${u}`) ?? rooms.find((r) => r.id === u) : rooms.find((r) => r.id === p);
+  const newestIn = (rooms: Room[]) => rooms.reduce<Room | null>((a, b) => (lastAt(b) > (a ? lastAt(a) : "") ? b : a), null);
+  const holding = (id?: string | null) => sections.find((s) => s.rooms.some((r) => r.id === id));
+  // The project on screen: the one in the address, else the first with that person, else the most recently active.
+  const current = sections.find((s) => s.id === (p ?? params.get("list"))) ?? holding(u) ?? holding(newestIn(sections.flatMap((s) => s.rooms))?.id) ?? sections[0];
+  const active = (current?.rooms ?? []).find((r) => r.id === (u ?? p)) ?? holding(u)?.rooms.find((r) => r.id === u);
 
   // On desktop, open the most recent chat when none is chosen.
-  const newest = rooms.reduce<Room | null>((a, b) => (lastAt(b) > (a ? lastAt(a) : "") ? b : a), null)?.href;
+  const newest = newestIn(current?.rooms ?? [])?.href;
   useEffect(() => {
-    if (!chosen && newest && window.matchMedia("(min-width: 1024px)").matches) router.replace(newest, { scroll: false });
+    if (!chosen && newest && isWide()) router.replace(newest, { scroll: false });
   }, [chosen, newest, router]);
 
   return (
     <div className="grid h-[calc(100dvh-178px)] min-h-[420px] grid-cols-1 overflow-hidden rounded-2xl border border-line bg-panel lg:h-[calc(100dvh-112px)] lg:grid-cols-[320px_minmax(0,1fr)]">
       <aside className={cn("min-h-0 border-line lg:block lg:border-r", chosen ? "hidden" : "block")}>
-        <RoomList sections={sections} active={active} />
+        <RoomList sections={sections} current={current} active={active} />
       </aside>
       <section className={cn("min-h-0", chosen ? "block" : "hidden lg:block")}>
-        {active ? <Thread key={active.id} room={active} /> : (
+        {active ? <Thread key={active.id} room={active} listHref={`/chat?list=${current.id}`} /> : (
           <div className="grid h-full place-items-center p-6">
             <EmptyState icon={chosen ? <Lock className="size-6" /> : <MessageCircle className="size-6" />}
               title={chosen ? "เปิดแชทนี้ไม่ได้" : "เลือกแชทที่จะคุย"}
