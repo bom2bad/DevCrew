@@ -78,8 +78,8 @@ export default function SettingsPage() {
 
         <section className="rounded-2xl border border-line bg-panel p-6">
           <h2 className="font-semibold">ข้อมูลเดโม</h2>
-          <p className="mt-1 text-sm text-muted">{isOnServer(me.id) ? "บัญชี ทีม โปรเจกต์ และงานของคุณอยู่บนเซิร์ฟเวอร์และจะไม่ถูกล้าง แต่แชทยังเก็บไว้ในเบราว์เซอร์นี้ ล้างแล้วข้อความจะหายไป" : "เวอร์ชันนี้เก็บข้อมูลไว้ในเบราว์เซอร์ (localStorage) ล้างแล้วจะกลับไปเป็นข้อมูลตัวอย่างและเข้าสู่ระบบเป็น \"Bom\""}</p>
-          <Button variant="ghost" className="mt-4" onClick={() => { if (confirm("ล้างข้อมูลทั้งหมดและกลับไปเป็นข้อมูลตัวอย่าง?")) { dispatch({ type: "reset" }); refresh(); toast("รีเซ็ตข้อมูลเดโมแล้ว"); } }}>
+          <p className="mt-1 text-sm text-muted">{isOnServer(me.id) ? "ทีม งาน และแชทของคุณอยู่บนเซิร์ฟเวอร์และจะไม่ถูกล้าง ปุ่มนี้ล้างเฉพาะข้อมูลตัวอย่างในเบราว์เซอร์นี้" : "เวอร์ชันนี้เก็บข้อมูลไว้ในเบราว์เซอร์ (localStorage) ล้างแล้วจะกลับไปเป็นข้อมูลตัวอย่างและเข้าสู่ระบบเป็น \"Bom\""}</p>
+          <Button type="button" variant="ghost" className="mt-4" onClick={() => { if (confirm("ล้างข้อมูลทั้งหมดและกลับไปเป็นข้อมูลตัวอย่าง?")) { dispatch({ type: "reset" }); refresh(); toast("รีเซ็ตข้อมูลเดโมแล้ว"); } }}>
             <RotateCcw className="size-4" />รีเซ็ตข้อมูลเดโม
           </Button>
         </section>

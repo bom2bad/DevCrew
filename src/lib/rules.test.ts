@@ -2,12 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { moveBlockReason, reducer, type Action, type State } from "./rules.ts";
 import { createSeed } from "./seed.ts";
-import type { Account } from "./supabase.ts";
 import type { DB, Role } from "./types.ts";
 import { projectSchema, taskSchema } from "./validations.ts";
 
-const account = (rows: Partial<Account>): Account =>
-  ({ profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [], ...rows });
+const account = (rows: Partial<DB>): DB =>
+  ({ profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [], messages: [], ...rows });
 
 /** One team, one project. Actions run as whoever is named first. */
 function setup(roles: Record<string, Role>) {
@@ -78,7 +77,7 @@ test("loading repairs a task left in review with nothing submitted", () => {
 test("dates must be real YYYY-MM-DD dates", () => {
   const task = { title: "Task", description: "", priority: "low", assignee_id: null };
   assert.ok(taskSchema.safeParse({ ...task, due_date: "2027-01-05" }).success);
-  for (const bad of ["20261-01-05", "2027-02-30", ""]) {
+  for (const bad of ["20261-01-05", "0002-01-05", "2027-02-30", ""]) {
     assert.equal(taskSchema.safeParse({ ...task, due_date: bad }).success, false, bad);
     assert.equal(projectSchema.safeParse({ name: "Project", description: "", deadline: bad }).success, false, bad);
   }
@@ -157,4 +156,17 @@ test("server work replaces server work only, and leaves this browser on sign-out
   assert.deepEqual(reducer(loaded, { type: "syncAccount", userId: ann, account: loaded.db }).db.tasks.map((t) => t.id), [mine, task]);
   const out = reducer(loaded, { type: "logout" }).db;
   assert.deepEqual([out.tasks.map((t) => t.id), out.projects.map((p) => p.id)], [[mine], ["p"]]);
+});
+
+test("signing out removes private messages and teammates that came from the server", () => {
+  const [ann, bob, msg] = ["1", "2", "3"].map((n) => `${n.repeat(8)}-1111-4111-8111-111111111111`);
+  const person = (id: string) => ({ id, username: id, email: `${id}@example.com`, color: "#86efac" });
+  const { as } = setup({ own: "owner", mem: "member" });
+  const db = as("own", { type: "sendMessage", to: "mem", body: "local" });
+  const row = { id: msg, sender_id: bob, recipient_id: ann, body: "server", created_at: "2027-01-01T00:00:00Z", read_at: null };
+  const real = reducer({ db, userId: null, hydrated: true }, { type: "signIn", userId: ann, account: account({ profiles: [person(ann), person(bob)], messages: [row] }) });
+  assert.deepEqual(real.db.messages.map((m) => m.body), ["local", "server"]);
+  assert.ok(reducer(real, { type: "markRead", from: bob }).db.messages[1].read_at);
+  const out = reducer(real, { type: "logout" }).db;
+  assert.deepEqual([out.messages.map((m) => m.body), out.profiles.map((p) => p.id)], [["local"], ["own", "mem"]]);
 });

@@ -68,7 +68,7 @@ function Attachments({ sub }: { sub: Submission }) {
       return;
     }
     const blob = f.path ? await downloadFile(f.path) : await getFile(f.id);
-    if (!blob) return toast(f.path ? "เปิดไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง" : "ไม่พบไฟล์นี้ในเบราว์เซอร์เครื่องนี้");
+    if (!blob) return toast(f.path ? "เปิดไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง" : "ไม่พบไฟล์นี้ในเบราว์เซอร์เครื่องนี้", true);
     const url = URL.createObjectURL(blob);
     if (f.type.startsWith("image/")) setViewing({ name: f.name, src: url });
     else {
@@ -171,6 +171,7 @@ function SubmitForm({ task, version, onDone }: { task: Task; version: number; on
     for (const file of Array.from(list)) {
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
       if (!ALLOWED_EXT.includes(ext)) { problems.push(`${file.name}: ไม่รองรับไฟล์ .${ext}`); continue; }
+      if (!file.size) { problems.push(`${file.name}: ไฟล์ว่าง`); continue; }
       if (file.size > MAX_FILE_BYTES) { problems.push(`${file.name}: ใหญ่เกิน 10 MB`); continue; }
       accepted.push({ id: uid(), file, preview: await makeThumbnail(file) });
     }
@@ -188,7 +189,7 @@ function SubmitForm({ task, version, onDone }: { task: Task; version: number; on
     const r = submissionSchema.shape.links.element.safeParse(v);
     if (!r.success) return setErrors((e) => ({ ...e, links: r.error.issues[0].message }));
     if (links.length >= 5) return setErrors((e) => ({ ...e, links: "แนบลิงก์ได้ไม่เกิน 5 ลิงก์" }));
-    setLinks([...links, v]);
+    setLinks([...new Set([...links, v])]);
     setLinkInput("");
     setErrors((e) => ({ ...e, links: "", attachments: "" }));
   };
@@ -196,7 +197,7 @@ function SubmitForm({ task, version, onDone }: { task: Task; version: number; on
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const pendingLink = linkInput.trim() ? [linkInput.trim()] : [];
-    const r = submissionSchema.safeParse({ note, links: [...links, ...pendingLink], fileCount: files.length });
+    const r = submissionSchema.safeParse({ note, links: [...new Set([...links, ...pendingLink])], fileCount: files.length });
     if (!r.success) {
       const map: Record<string, string> = {};
       for (const i of r.error.issues) map[String(i.path[0])] ??= i.message;
@@ -399,7 +400,7 @@ export function ReviewSection({ task }: { task: Task }) {
           <SubmissionCard sub={latest} />
           {mayReview && <ReviewActions key={latest.id} sub={latest} onApprove={() => setJustApproved(true)} />}
           {latest.submitter_id === me?.id && latest.status === "submitted" && (
-            <Button variant="ghost" size="sm" className="mt-3" onClick={async () => { const problem = await act({ type: "withdrawSubmission", submissionId: latest.id }); if (problem) return toast(problem); deleteFiles(latest.files.filter((f) => f.stored).map((f) => f.id)).catch(() => {}); toast("ยกเลิกการส่งแล้ว งานกลับไป “กำลังดำเนินการ”"); }}>
+            <Button variant="ghost" size="sm" className="mt-3" onClick={async () => { const problem = await act({ type: "withdrawSubmission", submissionId: latest.id }); if (problem) return toast(problem, true); deleteFiles(latest.files.filter((f) => f.stored).map((f) => f.id)).catch(() => {}); toast("ยกเลิกการส่งแล้ว งานกลับไป “กำลังดำเนินการ”"); }}>
               <Undo2 className="size-4" />ยกเลิกการส่ง
             </Button>
           )}

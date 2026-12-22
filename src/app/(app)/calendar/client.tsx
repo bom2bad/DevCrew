@@ -50,7 +50,7 @@ export default function CalendarPage() {
                   </motion.li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-muted">ไม่มีกำหนดส่งในวันนี้</p>}
+            ) : <p className="text-sm text-muted">ไม่มีกำหนดส่ง</p>}
           </Panel>
 
           <Panel>

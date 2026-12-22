@@ -17,8 +17,8 @@ export const teamSchema = z.object({
   description: z.string().trim().max(200, "คำอธิบายยาวเกิน 200 ตัวอักษร"),
 });
 
-/** YYYY-MM-DD only. A mistyped 5-digit year is not a valid Date and would crash the page. */
-export const dateSchema = z.iso.date("กรุณาเลือกวันกำหนดส่งให้ถูกต้อง");
+/** YYYY-MM-DD only. A mistyped 5-digit year is not a valid Date and would crash the page; 0002 is a year still being typed. */
+export const dateSchema = z.iso.date("กรุณาเลือกวันกำหนดส่งให้ถูกต้อง").refine((d) => d >= "2000", "กรุณาเลือกวันกำหนดส่งให้ถูกต้อง");
 
 export const projectSchema = z.object({
   name: z.string().trim().min(3, "ชื่อโปรเจกต์ต้องมีอย่างน้อย 3 ตัวอักษร").max(80),

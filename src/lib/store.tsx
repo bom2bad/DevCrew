@@ -49,6 +49,7 @@ function cleanUp(db: DB) {
 export function StoreProvider({ children, onSaveError }: { children: React.ReactNode; onSaveError: () => void }) {
   // Start empty; the seed (which depends on "today") is created in the browser only.
   const [state, dispatch] = useReducer(reducer, { db: EMPTY_DB, userId: null, hydrated: false });
+  const turn = useRef(0); // a load that was overtaken by a newer load or change is out of date: ignore it
 
   useEffect(() => {
     let saved: Omit<State, "hydrated"> = { db: createSeed(), userId: null };
@@ -71,7 +72,8 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
       // Offline: keep the copy saved in this browser.
       else if (event === "INITIAL_SESSION") {
         const userId = session!.user.id;
-        loadAccount(userId).then((account) => dispatch({ type: "signIn", userId, account }), () => {});
+        const mine = ++turn.current;
+        loadAccount(userId).then((account) => { if (mine === turn.current) dispatch({ type: "signIn", userId, account }); }, () => {});
       }
     });
     return () => { window.removeEventListener("storage", onStorage); data.subscription.unsubscribe(); };
@@ -89,7 +91,6 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
   const { userId } = state;
   const latest = useRef(state);
   useEffect(() => { latest.current = state; });
-  const turn = useRef(0); // a load that was overtaken by a newer load or change is out of date: ignore it
 
   const refresh = useCallback(async () => {
     if (!userId || !isOnServer(userId)) return;
@@ -104,8 +105,8 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
     if (!isRemote(action) || !userId) { dispatch(action); return null; }
     turn.current++;
     const { db } = latest.current;
-    // Moving a card or changing a field shows at once, and is put back if the server refuses.
-    const instant = action.type === "moveTask" || action.type === "updateTask";
+    // Moving a card, changing a field or reading a chat shows at once, and is put back if the server refuses.
+    const instant = action.type === "moveTask" || action.type === "updateTask" || action.type === "markRead";
     if (instant) dispatch(action);
     let problem: string | null = null;
     try {

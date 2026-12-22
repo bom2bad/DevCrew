@@ -53,7 +53,7 @@ export default function TeamDetailPage() {
     setBusy(true);
     const problem = await act({ type: "createProject", teamId: id, ...r.data });
     setBusy(false);
-    if (problem) return toast(problem);
+    if (problem) return toast(problem, true);
     toast(`สร้างโปรเจกต์ "${r.data.name}" แล้ว`);
     setForm({ name: "", description: "", deadline: "" });
     close();
@@ -83,7 +83,7 @@ export default function TeamDetailPage() {
   const setRole = async (userId: string, name: string, role: Role) => {
     // .single() turns "no row changed" (not allowed, or already gone) into an error.
     if (online && (await supabase.from("team_members").update({ role }).eq("team_id", id).eq("user_id", userId).select("id").single()).error) {
-      return toast("เปลี่ยนบทบาทไม่สำเร็จ ลองใหม่อีกครั้ง");
+      return toast("เปลี่ยนบทบาทไม่สำเร็จ ลองใหม่อีกครั้ง", true);
     }
     dispatch({ type: "setRole", teamId: id, userId, role });
     toast(`เปลี่ยนบทบาท ${name} แล้ว`);
@@ -91,7 +91,7 @@ export default function TeamDetailPage() {
 
   const deleteTeam = async () => {
     if (online && (await supabase.from("teams").delete().eq("id", id).select("id").single()).error) {
-      return toast("ลบทีมไม่สำเร็จ ลองใหม่อีกครั้ง");
+      return toast("ลบทีมไม่สำเร็จ ลองใหม่อีกครั้ง", true);
     }
     router.replace("/projects");
     dispatch({ type: "deleteTeam", teamId: id });
@@ -194,10 +194,10 @@ export default function TeamDetailPage() {
       <Modal open={modal === "project"} onClose={close} title="สร้างโปรเจกต์ใหม่">
         <form onSubmit={createProject} className="flex flex-col gap-4" noValidate>
           <Field label="ชื่อโปรเจกต์" error={errors.name}>
-            {(fid, d) => <input id={fid} aria-describedby={d} aria-invalid={!!errors.name} className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
+            {(fid, d) => <input id={fid} aria-describedby={d} aria-invalid={!!errors.name} maxLength={80} className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
           </Field>
           <Field label="รายละเอียด (ไม่บังคับ)">
-            {(fid) => <textarea id={fid} rows={2} className={`${inputClass} py-2.5`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
+            {(fid) => <textarea id={fid} rows={2} maxLength={300} className={`${inputClass} py-2.5`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
           </Field>
           <Field label="กำหนดส่ง" error={errors.deadline}>
             {(fid, d) => <input id={fid} type="date" aria-describedby={d} aria-invalid={!!errors.deadline} className={inputClass} value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} />}

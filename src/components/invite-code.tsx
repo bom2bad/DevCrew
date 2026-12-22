@@ -27,19 +27,19 @@ export function InviteCode({ teamId }: { teamId: string }) {
   useEffect(() => {
     if (!online) return;
     supabase.from("team_invites").select("code").eq("team_id", teamId).single()
-      .then(({ data, error }) => (error ? toast(teamError(error)) : setServerCode(data.code)));
+      .then(({ data, error }) => (error ? toast(teamError(error), true) : setServerCode(data.code)));
   }, [online, teamId, toast]);
 
   const shown = code && `${code.slice(0, 4)}-${code.slice(4)}`;
 
-  const copy = () => navigator.clipboard.writeText(shown).then(() => { setCopied(true); toast("คัดลอกโค้ดแล้ว"); }, () => toast("คัดลอกไม่ได้ เลือกโค้ดแล้วคัดลอกเอง"));
+  const copy = () => navigator.clipboard.writeText(shown).then(() => { setCopied(true); toast("คัดลอกโค้ดแล้ว"); }, () => toast("คัดลอกไม่ได้ เลือกโค้ดแล้วคัดลอกเอง", true));
 
   const reset = async () => {
     if (online) {
       setBusy(true);
       const { data, error } = await supabase.rpc("reset_invite_code", { p_team: teamId });
       setBusy(false);
-      if (error) return toast(teamError(error));
+      if (error) return toast(teamError(error), true);
       setServerCode(data);
     } else dispatch({ type: "resetInviteCode", teamId });
     setCopied(false);

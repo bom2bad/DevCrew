@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Send, Trash2, X } from "lucide-react";
+import { Send, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { moveBlockReason, useStore, type Action } from "@/lib/store";
 import { PRIORITY_LABEL, STATUS_LABEL, type Priority, type TaskStatus } from "@/lib/types";
@@ -19,12 +19,14 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dateDraft, setDateDraft] = useState<string | null>(null); // while typing, the year passes through 0002, 0020…
   // A half-written comment belongs to one task: clear it when another task opens.
   const [draftFor, setDraftFor] = useState(taskId);
   if (taskId && taskId !== draftFor) {
     setDraftFor(taskId);
     setText("");
     setError("");
+    setDateDraft(null);
   }
 
   const task = db.tasks.find((t) => t.id === taskId);
@@ -44,8 +46,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
   /** Saves a change and says so, or says why it was not saved. */
   const save = async (action: Action, done?: string) => {
     const problem = await act(action);
-    if (problem ?? done) toast((problem ?? done)!);
-    return !problem;
+    if (problem ?? done) toast((problem ?? done)!, !!problem);
   };
 
   const send = async (e: React.FormEvent) => {
@@ -62,7 +63,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
 
   return (
     <AnimatePresence>
-      {task && project && (
+      {task && project && role && (
         <motion.div className="fixed inset-0 z-50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="absolute inset-0 bg-black/55 backdrop-blur-sm" onClick={onClose} aria-hidden />
           <motion.aside
@@ -75,7 +76,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
                 <div className="flex items-center gap-2 text-sm text-muted"><StatusPill status={task.status} /><span className="truncate">{project.name}</span></div>
                 <h2 className="mt-2 text-xl font-semibold leading-snug">{task.title}</h2>
               </div>
-              <button onClick={onClose} aria-label="ปิด" className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-panel-2 hover:text-text"><X className="size-5" /></button>
+              <button autoFocus onClick={onClose} aria-label="ปิด" className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-panel-2 hover:text-text"><X className="size-5" /></button>
             </header>
 
             <div className="flex-1 overflow-y-auto p-6">
@@ -111,8 +112,8 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
                 </dd>
                 <dt className="text-muted">กำหนดส่ง</dt>
                 <dd>
-                  <input type="date" aria-label="กำหนดส่ง" value={toDateInput(task.due_date)} className={selectClass}
-                    onChange={(e) => dateSchema.safeParse(e.target.value).success && save({ type: "updateTask", taskId: task.id, patch: { due_date: new Date(e.target.value + "T12:00:00").toISOString() } })} />
+                  <input type="date" aria-label="กำหนดส่ง" value={dateDraft ?? toDateInput(task.due_date)} className={selectClass} onBlur={() => setDateDraft(null)}
+                    onChange={(e) => { setDateDraft(e.target.value); if (dateSchema.safeParse(e.target.value).success) save({ type: "updateTask", taskId: task.id, patch: { due_date: new Date(e.target.value + "T12:00:00").toISOString() } }); }} />
                 </dd>
               </dl>
               <p className="mt-2 text-right text-xs text-muted">{formatDate(task.due_date)} · {task.status === "done" ? "เสร็จแล้ว" : dueLabel(task.due_date)}</p>
@@ -140,15 +141,10 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
             <footer className="border-t border-line p-4">
               <form onSubmit={send} className="flex gap-2">
                 <label htmlFor="cmt" className="sr-only">เขียนความคิดเห็น</label>
-                <input id="cmt" value={text} onChange={(e) => { setText(e.target.value); setError(""); }} placeholder="เขียนความคิดเห็น…" className={inputClass} aria-invalid={!!error} />
+                <input id="cmt" maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setError(""); }} placeholder="เขียนความคิดเห็น…" className={inputClass} aria-invalid={!!error} />
                 <Button type="submit" disabled={busy} aria-label="ส่งความคิดเห็น" className="px-3"><Send className="size-4" /></Button>
               </form>
               {error && <p role="alert" className="mt-1.5 text-sm text-danger-fg">{error}</p>}
-              {(role === "owner" || role === "admin") && (
-                <Button variant="danger" className="mt-3 w-full" onClick={async () => { if (confirm(`ลบงาน "${task.title}"? กู้คืนไม่ได้`) && await save({ type: "deleteTask", taskId: task.id }, "ลบงานแล้ว")) onClose(); }}>
-                  <Trash2 className="size-4" />ลบงาน
-                </Button>
-              )}
             </footer>
           </motion.aside>
         </motion.div>

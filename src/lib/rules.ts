@@ -1,6 +1,5 @@
 // The .ts extension lets Node run this file directly in the tests.
 import { createSeed, DEMO_USER_ID } from "./seed.ts";
-import type { Account } from "./supabase";
 import type { ActivityAction, Attachment, DB, Priority, Role, Submission, Task, TaskStatus } from "./types";
 
 /*
@@ -20,8 +19,8 @@ export interface State {
 export type Action =
   | { type: "hydrate"; state: Omit<State, "hydrated"> }
   | { type: "login"; userId: string }
-  | { type: "signIn"; userId: string; account: Account }
-  | { type: "syncAccount"; userId: string; account: Account }
+  | { type: "signIn"; userId: string; account: DB }
+  | { type: "syncAccount"; userId: string; account: DB }
   | { type: "logout" }
   | { type: "sessionEnded" }
   | { type: "reset" }
@@ -141,10 +140,10 @@ export function teamOfTask(db: DB, taskId: string) {
   return { task, teamId: project?.team_id };
 }
 
-const NO_ROWS: Account = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [] };
+const NO_ROWS: DB = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [], messages: [] };
 
 /** Replaces everything that came from Supabase with these rows, and keeps what belongs to this browser. */
-function withServerRows(db: DB, account: Account): DB {
+function withServerRows(db: DB, account: DB): DB {
   const merge = <T,>(mine: T[], fresh: T[], id: (row: T) => string) =>
     [...mine.filter((r) => !isOnServer(id(r))), ...fresh.filter((r) => isOnServer(id(r)))];
   const known = new Set(account.profiles.map((p) => p.id));
@@ -159,7 +158,15 @@ function withServerRows(db: DB, account: Account): DB {
     comments: merge(db.comments, account.comments, (c) => c.task_id),
     submissions: merge(db.submissions, account.submissions, (s) => s.task_id),
     activity_logs: merge(db.activity_logs, account.activity_logs, (a) => a.team_id).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
+    messages: merge(db.messages, account.messages, (m) => m.id),
   };
+}
+
+/** Leaves nothing from the server on this computer, except people who are in a team saved only here. */
+function signedOut(state: State): State {
+  const db = withServerRows(state.db, NO_ROWS);
+  const local = new Set(db.team_members.map((m) => m.user_id));
+  return { ...state, userId: null, db: { ...db, profiles: db.profiles.filter((p) => !isOnServer(p.id) || local.has(p.id)) } };
 }
 
 export function reducer(state: State, action: Action): State {
@@ -174,9 +181,9 @@ export function reducer(state: State, action: Action): State {
     case "login":
       return { ...state, userId: action.userId };
     case "logout":
-      return { ...state, userId: null, db: withServerRows(db, NO_ROWS) };
+      return signedOut(state);
     case "sessionEnded":
-      return isOnServer(me) ? { ...state, userId: null, db: withServerRows(db, NO_ROWS) } : state;
+      return isOnServer(me) ? signedOut(state) : state;
     case "reset": {
       const seed = withInviteCodes(createSeed());
       if (!isOnServer(me)) return { db: seed, userId: DEMO_USER_ID, hydrated: true };

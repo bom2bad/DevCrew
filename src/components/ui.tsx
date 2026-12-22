@@ -172,7 +172,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
           <motion.div
             ref={ref} role="dialog" aria-modal="true" aria-label={title} data-modal
             initial={{ opacity: 0, y: 40, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 24, scale: 0.98 }}
-            className="relative w-full max-w-lg rounded-t-3xl border border-line bg-panel p-6 shadow-2xl shadow-black/40 sm:rounded-3xl"
+            className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-panel p-6 shadow-2xl shadow-black/40 sm:rounded-3xl"
           >
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-xl font-semibold">{title}</h2>

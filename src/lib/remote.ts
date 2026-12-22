@@ -2,9 +2,10 @@ import { deleteFiles, getFile } from "./file-store";
 import { isOnServer, teamOfTask, type Action } from "./rules";
 import { supabase } from "./supabase";
 import type { ActivityAction, DB } from "./types";
+import { toDateInput } from "./utils";
 
 /*
-  The Supabase side of the actions in rules.ts, for projects and tasks that live on the server.
+  The Supabase side of the actions in rules.ts, for projects, tasks and chats that live on the server.
   Nothing here checks permissions: RLS and the functions in schema.sql do, and an error is thrown when they refuse.
 */
 
@@ -25,6 +26,10 @@ export function isRemote(action: Action): boolean {
     case "startReview":
     case "reviewSubmission":
       return isOnServer(action.submissionId);
+    case "sendMessage":
+      return isOnServer(action.to);
+    case "markRead":
+      return isOnServer(action.from);
     default:
       return false;
   }
@@ -79,6 +84,14 @@ export async function runRemote(db: DB, me: string, action: Action): Promise<voi
     case "reviewSubmission":
       await supabase.rpc("review_submission", { p_submission: action.submissionId, p_approve: action.decision === "approve", p_feedback: action.feedback.trim() }).throwOnError();
       return;
+
+    case "sendMessage":
+      await supabase.from("direct_messages").insert({ sender_id: me, recipient_id: action.to, body: action.body.trim() }).throwOnError();
+      return;
+
+    case "markRead":
+      await supabase.from("direct_messages").update({ read_at: new Date().toISOString() }).eq("sender_id", action.from).eq("recipient_id", me).is("read_at", null).throwOnError();
+      return;
   }
 
   if (!("taskId" in action)) return;
@@ -90,9 +103,12 @@ export async function runRemote(db: DB, me: string, action: Action): Promise<voi
       await supabase.from("tasks").update({ status: action.status }).eq("id", task.id).select("id").single().throwOnError();
       return log(teamId, "moved_task", task.title, action.status);
 
-    case "updateTask":
-      await supabase.from("tasks").update(action.patch).eq("id", task.id).select("id").single().throwOnError();
+    case "updateTask": {
+      const { due_date, ...patch } = action.patch;
+      // The column is a plain date: send the day the user sees, not the UTC one.
+      await supabase.from("tasks").update(due_date ? { ...patch, due_date: toDateInput(due_date) } : patch).eq("id", task.id).select("id").single().throwOnError();
       return;
+    }
 
     case "deleteTask":
       await supabase.from("tasks").delete().eq("id", task.id).select("id").single().throwOnError();

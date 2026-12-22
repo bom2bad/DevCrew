@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { useStore } from "@/lib/store";
 import type { Project } from "@/lib/types";
-import { cn, formatDate, projectProgress, sameDay } from "@/lib/utils";
+import { cn, daysUntil, formatDate, projectProgress, sameDay } from "@/lib/utils";
 import { AvatarStack, PROJECT_BAR, ProjectPill, Progress } from "./ui";
 
 /* ---------- Number that counts up once ---------- */
@@ -83,7 +83,7 @@ export function ProjectCard({ project }: { project: Project }) {
         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="text-muted">เสร็จเมื่อ {formatDate(finishedAt)}</span>
           {/* Compare the day the last task was finished with the project deadline. */}
-          {new Date(finishedAt) <= new Date(project.deadline)
+          {daysUntil(finishedAt) <= daysUntil(project.deadline)
             ? <span className="rounded-full bg-brand/12 px-2 py-0.5 font-medium text-brand-fg">ส่งทันกำหนด</span>
             : <span className="rounded-full bg-warn/14 px-2 py-0.5 font-medium text-warn-fg">ช้ากว่ากำหนด</span>}
         </p>

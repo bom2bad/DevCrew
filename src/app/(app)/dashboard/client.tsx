@@ -88,7 +88,7 @@ function Dashboard() {
         <StatCard icon={<Folder />} tint="bg-accent/15 text-accent-fg" value={projects.length} label="โปรเจกต์ทั้งหมด"
           spark={series(projects.map((p) => tasks.filter((t) => t.project_id === p.id).map((t) => t.created_at).sort()[0] ?? p.deadline))} sparkColor="var(--accent)" />
         <StatCard icon={<CircleCheck />} tint="bg-brand/12 text-brand-fg" value={tasks.length - open.length} label="งานที่เสร็จแล้ว"
-          spark={series(tasks.filter((t) => t.status === "done").map((t) => t.due_date))} sparkColor="var(--brand)" />
+          spark={series(tasks.filter((t) => t.status === "done").map((t) => t.completed_at ?? t.due_date))} sparkColor="var(--brand)" />
         <StatCard icon={<Clock3 />} tint="bg-warn/15 text-warn-fg" value={tasks.filter((t) => t.status === "doing").length} label="งานที่กำลังทำ"
           spark={series(tasks.filter((t) => t.status === "doing" || t.status === "review").map((t) => t.created_at))} sparkColor="var(--warn)" />
       </motion.div>
@@ -113,6 +113,7 @@ function Dashboard() {
               <div className="grid gap-3 md:grid-cols-3">
                 {projects.slice(0, 3).map((p) => <ProjectCard key={p.id} project={p} />)}
               </div>
+              {!projects.length && <p className="text-sm text-muted">ยังไม่มีโปรเจกต์ <Link href="/projects" className="font-semibold text-brand-fg hover:underline">สร้างทีมหรือใส่โค้ดเข้าทีม</Link> เพื่อเริ่มต้น</p>}
             </Panel>
           </motion.div>
           <motion.div variants={item}>
@@ -142,7 +143,7 @@ function Dashboard() {
                     </motion.li>
                   ))}
                 </ul>
-              ) : <p className="text-sm text-muted">ไม่มีกำหนดส่งในวันนี้</p>}
+              ) : <p className="text-sm text-muted">ไม่มีกำหนดส่ง</p>}
             </div>
           </Panel>
         </motion.div>

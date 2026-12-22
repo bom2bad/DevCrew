@@ -5,7 +5,7 @@ import {
   type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Clock3, EllipsisVertical, MessageSquare, Plus } from "lucide-react";
+import { Check, Clock3, EllipsisVertical, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { moveBlockReason, useStore } from "@/lib/store";
 import { STATUS_LABEL, type Task, type TaskStatus } from "@/lib/types";
@@ -52,17 +52,20 @@ function useMove(onOpen: (id: string) => void) {
   return (task: Task, to: TaskStatus) => {
     const reason = moveBlockReason(db, task, to, me?.id ?? null);
     if (!reason) {
-      act({ type: "moveTask", taskId: task.id, status: to }).then((problem) => toast(problem ?? `ย้ายไป "${STATUS_LABEL[to]}" แล้ว`));
+      act({ type: "moveTask", taskId: task.id, status: to }).then((problem) => toast(problem ?? `ย้ายไป "${STATUS_LABEL[to]}" แล้ว`, !!problem));
       return;
     }
-    toast(reason);
+    toast(reason, true);
     if (to === "review" || to === "done" || task.status === "review") onOpen(task.id);
   };
 }
 
 /* ⋮ menu: the non-drag way to change status (also keyboard friendly) */
 function CardMenu({ task, onOpen }: { task: Task; onOpen: (id: string) => void }) {
+  const { db, roleIn, act } = useStore();
+  const toast = useToast();
   const move = useMove(onOpen);
+  const role = roleIn(db.projects.find((p) => p.id === task.project_id)?.team_id ?? "");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -74,6 +77,11 @@ function CardMenu({ task, onOpen }: { task: Task; onOpen: (id: string) => void }
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
   }, [open]);
 
+  const remove = () => {
+    setOpen(false);
+    if (confirm(`ลบงาน "${task.title}"? กู้คืนไม่ได้`)) act({ type: "deleteTask", taskId: task.id }).then((problem) => toast(problem ?? "ลบงานแล้ว", !!problem));
+  };
+
   return (
     <div ref={ref} className="absolute right-1.5 top-2">
       <button onClick={() => setOpen((o) => !o)} aria-label={`ตัวเลือกของ ${task.title}`} aria-expanded={open}
@@ -83,7 +91,8 @@ function CardMenu({ task, onOpen }: { task: Task; onOpen: (id: string) => void }
       <AnimatePresence>
         {open && (
           <motion.div role="menu" initial={{ opacity: 0, scale: 0.95, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: -4 }} transition={{ duration: 0.14 }}
-            className="absolute right-0 z-20 mt-1 w-48 origin-top-right rounded-xl border border-line bg-panel p-1.5 shadow-2xl shadow-black/40">
+            onAnimationComplete={() => open && ref.current?.querySelector("[role=menu]")?.scrollIntoView({ block: "nearest", behavior: "smooth" })} // a short column would cut it off
+            className="absolute right-0 z-20 mt-1 w-48 scroll-mb-24 origin-top-right rounded-xl border border-line bg-panel p-1.5 shadow-2xl shadow-black/40">
             <button role="menuitem" onClick={() => { setOpen(false); onOpen(task.id); }} className="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm hover:bg-panel-2">เปิดรายละเอียด</button>
             <p className="px-3 pb-1 pt-2 text-xs text-muted">ย้ายไปที่</p>
             {COLUMNS.filter((s) => s !== task.status).map((s) => (
@@ -92,6 +101,11 @@ function CardMenu({ task, onOpen }: { task: Task; onOpen: (id: string) => void }
                 {STATUS_LABEL[s]}
               </button>
             ))}
+            {(role === "owner" || role === "admin") && (
+              <button role="menuitem" onClick={remove} className="mt-1.5 flex w-full cursor-pointer items-center gap-2 rounded-lg border-t border-line px-3 py-2 text-left text-sm text-danger-fg hover:bg-danger/10">
+                <Trash2 className="size-4" aria-hidden />ลบงาน
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -104,7 +118,7 @@ function DraggableCard({ task, onOpen }: { task: Task; onOpen: (id: string) => v
   return (
     <motion.li layout layoutId={task.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: isDragging ? 0.35 : 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} className="relative">
       <button ref={setNodeRef} {...listeners} {...attributes} onClick={() => onOpen(task.id)}
-        aria-label={`${task.title}, ${STATUS_LABEL[task.status]}. กด Enter เพื่อเปิด หรือลากเพื่อย้ายสถานะ`}
+        aria-label={`${task.title}, ${STATUS_LABEL[task.status]}. กด Enter เพื่อเปิด หรือ Space แล้วใช้ลูกศรเพื่อย้ายสถานะ`}
         className="block w-full cursor-grab touch-manipulation rounded-xl transition-transform duration-200 hover:-translate-y-0.5 active:cursor-grabbing [&:hover>div]:border-accent/50">
         <CardBody task={task} />
       </button>
@@ -145,7 +159,7 @@ export function KanbanBoard({ tasks, onOpen, onAdd }: { tasks: Task[]; onOpen: (
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), // a plain click still opens the card
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }), // press and hold to drag; a swipe scrolls
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, { keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] } }), // Enter is left to open the card
   );
 
   const onStart = (e: DragStartEvent) => setActiveId(String(e.active.id));

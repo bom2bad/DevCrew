@@ -5,8 +5,9 @@ import { ArrowLeft, Check, CheckCheck, Lock, MessageCircle, Search, SendHorizont
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useToast } from "@/components/providers";
 import { Avatar, EmptyState } from "@/components/ui";
-import { sharesTeam, useStore } from "@/lib/store";
+import { isOnServer, sharesTeam, useStore } from "@/lib/store";
 import type { DirectMessage, Profile } from "@/lib/types";
 import { cn, sameDay } from "@/lib/utils";
 
@@ -102,7 +103,8 @@ function ConversationList({ items, activeId }: { items: Conversation[]; activeId
 }
 
 function Thread({ conv }: { conv: Conversation }) {
-  const { db, me, dispatch } = useStore();
+  const { db, me, act } = useStore();
+  const toast = useToast();
   const [text, setText] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -115,8 +117,8 @@ function Thread({ conv }: { conv: Conversation }) {
 
   // Opening a conversation (or receiving a message while it is open) marks it as read.
   useEffect(() => {
-    if (conv.unread) dispatch({ type: "markRead", from: other.id });
-  }, [conv.unread, other.id, dispatch]);
+    if (conv.unread) act({ type: "markRead", from: other.id });
+  }, [conv.unread, other.id, act]);
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -128,7 +130,11 @@ function Thread({ conv }: { conv: Conversation }) {
   const send = () => {
     const body = text.trim();
     if (!body) return;
-    dispatch({ type: "sendMessage", to: other.id, body });
+    act({ type: "sendMessage", to: other.id, body }).then((problem) => {
+      if (!problem) return;
+      setText((typed) => typed || body); // give the message back so it can be sent again
+      toast("ส่งข้อความไม่สำเร็จ ลองใหม่อีกครั้ง", true);
+    });
     setText("");
     input.current?.focus();
   };
@@ -215,7 +221,17 @@ function Thread({ conv }: { conv: Conversation }) {
 function ChatView() {
   const params = useSearchParams();
   const router = useRouter();
+  const { me, refresh } = useStore();
   const convs = useConversations();
+  const online = isOnServer(me?.id ?? null);
+
+  // shortcut: new messages are fetched every 10 s while this page is open; switch to Supabase Realtime when that feels slow.
+  useEffect(() => {
+    if (!online) return;
+    const t = setInterval(() => { if (!document.hidden) refresh(); }, 10_000);
+    return () => clearInterval(t);
+  }, [online, refresh]);
+
   const activeId = params.get("u");
   const active = convs.find((c) => c.user.id === activeId);
 

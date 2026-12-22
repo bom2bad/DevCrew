@@ -175,10 +175,10 @@ function ProjectsView() {
       <Modal open={modal === "create"} onClose={() => open(null)} title="สร้างทีมใหม่">
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field label="ชื่อทีม" error={errors.name}>
-            {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!errors.name} className={inputClass} placeholder="เช่น Dev Team" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
+            {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!errors.name} className={inputClass} maxLength={60} placeholder="เช่น Dev Team" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
           </Field>
           <Field label="คำอธิบาย (ไม่บังคับ)" error={errors.description}>
-            {(id, d) => <textarea id={id} aria-describedby={d} rows={3} className={`${inputClass} py-2.5`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
+            {(id, d) => <textarea id={id} aria-describedby={d} rows={3} maxLength={200} className={`${inputClass} py-2.5`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
           </Field>
           <Button type="submit" disabled={busy} className="mt-2">สร้างทีม</Button>
         </form>

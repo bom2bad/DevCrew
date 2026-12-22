@@ -52,7 +52,7 @@ function ProjectBoard() {
         <div className="min-w-0">
           <div className="mb-2"><ProjectPill status={status} /></div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{project.name}</h1>
-          <p className="mt-1 text-muted">{project.description} · กำหนดส่ง {formatDate(project.deadline)} ({status === "done" ? "เสร็จแล้ว" : dueLabel(project.deadline)})</p>
+          <p className="mt-1 text-muted">{project.description && `${project.description} · `}กำหนดส่ง {formatDate(project.deadline)} ({status === "done" ? "เสร็จแล้ว" : dueLabel(project.deadline)})</p>
         </div>
         <div className="flex items-center gap-4">
           <AvatarStack users={members} max={4} />
@@ -89,7 +89,7 @@ function ProjectBoard() {
         consequences={[`งานทั้งหมด ${all.length} งานในโปรเจกต์นี้`, "ความคิดเห็นทั้งหมดในงานเหล่านั้น"]}
         onConfirm={() => {
           router.replace(`/teams/${team.id}`);
-          act({ type: "deleteProject", projectId: project.id }).then((problem) => toast(problem ?? `ลบโปรเจกต์ “${project.name}” แล้ว`));
+          act({ type: "deleteProject", projectId: project.id }).then((problem) => toast(problem ?? `ลบโปรเจกต์ “${project.name}” แล้ว`, !!problem));
         }} />
       <AddTaskModal open={adding !== null} status={adding ?? "todo"} projectId={id} onClose={() => setAdding(null)} />
     </>

@@ -157,7 +157,7 @@ function Notifications() {
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.15 }}
-            className="absolute right-0 top-[calc(100%+8px)] z-40 max-h-[70vh] w-80 origin-top-right overflow-y-auto rounded-2xl border border-line bg-panel p-2 shadow-2xl shadow-black/40">
+            className="fixed inset-x-4 top-[72px] z-40 max-h-[70vh] origin-top-right sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+8px)] sm:w-80 overflow-y-auto rounded-2xl border border-line bg-panel p-2 shadow-2xl shadow-black/40">
             {(reviewQueue.length > 0 || revisions.length > 0) && (
               <>
                 <p className="px-3 pb-1 pt-2 text-sm font-semibold">การรีวิวงาน</p>

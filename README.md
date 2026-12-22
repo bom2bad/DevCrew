@@ -47,7 +47,7 @@
 | Drag & drop | @dnd-kit/core |
 | Validation | Zod (มี schema ชุดเดียวใช้ร่วมกันได้ทั้ง client และ server) |
 | Icons | lucide-react |
-| Backend | Supabase: Auth, PostgreSQL + Row Level Security (`supabase/schema.sql`) และ Storage สำหรับไฟล์งาน ส่วนแชทและบัญชีเดโมยังเก็บในเบราว์เซอร์ |
+| Backend | Supabase: Auth, PostgreSQL + Row Level Security (`supabase/schema.sql`) และ Storage สำหรับไฟล์งาน ส่วนบัญชีเดโมเก็บในเบราว์เซอร์ |
 
 ## การรันบนเครื่อง
 
@@ -95,7 +95,8 @@ docs/PRESENTATION.md          สรุปแนวคิดและเหต�
 
 - [x] เชื่อม Supabase Auth โปรไฟล์ และทีม (พร้อมโค้ดเชิญ)
 - [x] ย้ายโปรเจกต์ งาน ความคิดเห็น รีวิว และไฟล์ไปเก็บบน Supabase
-- [ ] ย้ายแชทไปเก็บบน Supabase
+- [x] ย้ายแชทไปเก็บบน Supabase
+- [ ] ใช้ Supabase Realtime ให้แชทและงานขึ้นทันทีโดยไม่ต้องรอโหลด
 - [ ] Upload รูปโปรไฟล์ไปที่ Supabase Storage
 - [ ] Realtime: ให้บอร์ดอัปเดตเองเมื่อเพื่อนในทีมย้ายการ์ด
 - [ ] E2E test ด้วย Playwright (A สร้างทีม → เชิญ B → B สร้างงาน → คนนอกทีมเปิดดูไม่ได้)

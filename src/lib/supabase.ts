@@ -5,17 +5,15 @@ import type { DB, Profile, Project, Submission, Task } from "./types";
 // supabase/schema.sql decide what a user can reach. Never put a secret key (sb_secret_…) here.
 export const supabase = createClient("https://adokzqimxbyjbmtcypxf.supabase.co", "sb_publishable_1XCv3ARKS2dDno5ZalJOnw_NwBqHbvz");
 
-export type Account = Omit<DB, "messages">;
-
 /** A date without a time, read as noon here so it stays the same day in every time zone. */
 const noon = (date: string) => new Date(date + "T12:00:00").toISOString();
 
 /**
- * Everything this user may see: their own profile, their teams and the work in them. RLS picks the rows.
+ * Everything this user may see: their own profile, their teams, the work in them and their private messages. RLS picks the rows.
  * shortcut: Supabase returns at most 1,000 rows per table, so newest come first; load per project when a user has more.
  */
-export async function loadAccount(userId: string): Promise<Account> {
-  const [profiles, teams, members, projects, tasks, comments, submissions, logs] = await Promise.all([
+export async function loadAccount(userId: string): Promise<DB> {
+  const [profiles, teams, members, projects, tasks, comments, submissions, logs, messages] = await Promise.all([
     supabase.from("profiles").select("id, username, email, color, title").throwOnError(),
     supabase.from("teams").select("id, name, description, owner_id, created_at").order("created_at").throwOnError(),
     supabase.from("team_members").select("id, team_id, user_id, role").order("role").throwOnError(),
@@ -24,6 +22,7 @@ export async function loadAccount(userId: string): Promise<Account> {
     supabase.from("comments").select("id, task_id, user_id, content, created_at").order("created_at", { ascending: false }).throwOnError(),
     supabase.from("submissions").select("id, task_id, submitter_id, version, note, links, status, created_at, reviewer_id, reviewed_at, feedback, submission_files(id, path, name, size, mime)").order("created_at", { ascending: false }).throwOnError(),
     supabase.from("activity_logs").select("id, team_id, actor_id, action, target, meta, created_at").order("created_at", { ascending: false }).limit(200).throwOnError(),
+    supabase.from("direct_messages").select("id, sender_id, recipient_id, body, created_at, read_at").order("created_at", { ascending: false }).throwOnError(),
   ]);
   if (!profiles.data.some((p) => p.id === userId)) throw new Error("profile not found");
   // The queries run side by side; skip a teammate who joined in between, the next load brings both rows.
@@ -41,6 +40,8 @@ export async function loadAccount(userId: string): Promise<Account> {
       files: submission_files.map(({ mime, ...f }) => ({ ...f, type: mime, stored: true })),
     })),
     activity_logs: logs.data,
+    // Someone who shares no team with me any more has no profile here, and that chat is closed.
+    messages: messages.data.reverse().filter((m) => known.has(m.sender_id) && known.has(m.recipient_id)),
   };
 }
 
