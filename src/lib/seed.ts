@@ -110,5 +110,16 @@ export function createSeed(): DB {
       { id: "dm5", sender_id: "u1", recipient_id: "u4", body: "Fah schema ของ /v2/tasks พร้อมให้รีวิวหรือยัง", created_at: ago(60 * 24), read_at: ago(60 * 23) },
       { id: "dm6", sender_id: "u4", recipient_id: "u1", body: "พร้อมแล้ว อยู่ใน PR #57 เลย", created_at: ago(60 * 22), read_at: ago(60 * 21) },
     ],
+    project_messages: [
+      { id: "pm1", project_id: "p1", sender_id: "u1", body: "สัปดาห์นี้เน้นหน้า Landing กับระบบ Login ให้เสร็จก่อนนะ", created_at: ago(60 * 5) },
+      { id: "pm2", project_id: "p1", sender_id: "u2", body: "รับทราบ Landing น่าจะส่งรีวิวได้วันนี้", created_at: ago(60 * 4 + 40) },
+      { id: "pm3", project_id: "p1", sender_id: "u3", body: "ส่ง Calendar ให้รีวิวแล้วครับ ต่อไปจะแก้เทสต์ Login", created_at: ago(25) },
+      { id: "pm4", project_id: "p3", sender_id: "u4", body: "ขอเลื่อนคุยเรื่อง pagination เป็นพรุ่งนี้ได้ไหม", created_at: ago(60 * 26) },
+      { id: "pm5", project_id: "p3", sender_id: "u1", body: "ได้เลย เจอกันบ่ายสอง", created_at: ago(60 * 25) },
+    ],
+    project_reads: [
+      { project_id: "p1", user_id: "u1", read_at: ago(60 * 4) },
+      { project_id: "p3", user_id: "u1", read_at: ago(60 * 25) },
+    ],
   };
 }

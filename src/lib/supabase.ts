@@ -9,11 +9,11 @@ export const supabase = createClient("https://adokzqimxbyjbmtcypxf.supabase.co",
 const noon = (date: string) => new Date(date + "T12:00:00").toISOString();
 
 /**
- * Everything this user may see: their own profile, their teams, the work in them and their private messages. RLS picks the rows.
+ * Everything this user may see: their own profile, their teams, the work and group chats in them, and their private messages. RLS picks the rows.
  * shortcut: Supabase returns at most 1,000 rows per table, so newest come first; load per project when a user has more.
  */
 export async function loadAccount(userId: string): Promise<DB> {
-  const [profiles, teams, members, projects, tasks, comments, submissions, logs, messages] = await Promise.all([
+  const [profiles, teams, members, projects, tasks, comments, submissions, logs, messages, projectMessages, reads] = await Promise.all([
     supabase.from("profiles").select("id, username, email, color, title").throwOnError(),
     supabase.from("teams").select("id, name, description, owner_id, created_at").order("created_at").throwOnError(),
     supabase.from("team_members").select("id, team_id, user_id, role").order("role").throwOnError(),
@@ -23,6 +23,8 @@ export async function loadAccount(userId: string): Promise<DB> {
     supabase.from("submissions").select("id, task_id, submitter_id, version, note, links, status, created_at, reviewer_id, reviewed_at, feedback, submission_files(id, path, name, size, mime)").order("created_at", { ascending: false }).throwOnError(),
     supabase.from("activity_logs").select("id, team_id, actor_id, action, target, meta, created_at").order("created_at", { ascending: false }).limit(200).throwOnError(),
     supabase.from("direct_messages").select("id, sender_id, recipient_id, body, created_at, read_at").order("created_at", { ascending: false }).throwOnError(),
+    supabase.from("project_messages").select("id, project_id, sender_id, body, created_at").order("created_at", { ascending: false }).throwOnError(),
+    supabase.from("project_reads").select("project_id, user_id, read_at").throwOnError(),
   ]);
   if (!profiles.data.some((p) => p.id === userId)) throw new Error("profile not found");
   // The queries run side by side; skip a teammate who joined in between, the next load brings both rows.
@@ -42,6 +44,8 @@ export async function loadAccount(userId: string): Promise<DB> {
     activity_logs: logs.data,
     // Someone who shares no team with me any more has no profile here, and that chat is closed.
     messages: messages.data.reverse().filter((m) => known.has(m.sender_id) && known.has(m.recipient_id)),
+    project_messages: projectMessages.data.reverse(),
+    project_reads: reads.data,
   };
 }
 

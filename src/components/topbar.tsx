@@ -1,11 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, FolderKanban, Moon, Search, Sun, User } from "lucide-react";
+import { Bell, FolderKanban, Moon, Search, Sun, User, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { latestSubmission, useStore } from "@/lib/store";
+import { latestSubmission, unreadInProject, useStore } from "@/lib/store";
 import { cn, daysUntil, dueLabel } from "@/lib/utils";
 import { Logo } from "./brand";
 import { Avatar } from "./ui";
@@ -130,9 +130,10 @@ function Notifications() {
     count: unread.filter((m) => m.sender_id === id).length,
     last: unread.filter((m) => m.sender_id === id).at(-1)!,
   }));
+  const groups = db.projects.filter((p) => pIds.includes(p.id)).map((project) => ({ project, unread: unreadInProject(db, project.id, me?.id ?? null) })).filter((g) => g.unread.length);
   // Work sent back to me that I still need to fix.
   const revisions = db.tasks.filter((t) => t.assignee_id === me?.id && t.status !== "review" && t.status !== "done" && latestSubmission(db, t.id)?.status === "revision_requested");
-  const total = items.length + unread.length + reviewQueue.length + revisions.length;
+  const total = items.length + unread.length + groups.reduce((n, g) => n + g.unread.length, 0) + reviewQueue.length + revisions.length;
 
   useEffect(() => {
     if (!open) return;
@@ -186,9 +187,18 @@ function Notifications() {
                 <div className="mx-3 my-1 h-px bg-line" />
               </>
             )}
-            {senders.length > 0 && (
+            {(senders.length > 0 || groups.length > 0) && (
               <>
                 <p className="px-3 pb-1 pt-2 text-sm font-semibold">ข้อความใหม่</p>
+                {groups.map((g) => (
+                  <Link key={g.project.id} href={`/chat?p=${g.project.id}`} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-panel-2">
+                    <span className="grid size-[30px] shrink-0 place-items-center rounded-full bg-brand/15 text-brand-fg"><Users className="size-4" aria-hidden /></span>
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="block truncate font-medium">{g.project.name} <span className="text-xs font-normal text-muted">· {g.unread.length} ข้อความ</span></span>
+                      <span className="block truncate text-xs text-muted">{g.unread.at(-1)!.body}</span>
+                    </span>
+                  </Link>
+                ))}
                 {senders.map((s) => (
                   <Link key={s.user.id} href={`/chat?u=${s.user.id}`} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-panel-2">
                     <Avatar user={s.user} size={30} />

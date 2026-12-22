@@ -189,7 +189,7 @@ export default function TeamDetailPage() {
       </div>
 
       <ConfirmDelete open={confirming} onClose={() => setConfirming(false)} title="ลบทีม" name={team.name}
-        consequences={[`โปรเจกต์ ${projects.length} โปรเจกต์ และงาน ${db.tasks.filter((t) => projects.some((p) => p.id === t.project_id)).length} งาน`, `สมาชิก ${members.length} คนจะออกจากทีม (บัญชีของแต่ละคนยังอยู่)`, "ความคิดเห็นและประวัติการทำงานของทีม"]}
+        consequences={[`โปรเจกต์ ${projects.length} โปรเจกต์ และงาน ${db.tasks.filter((t) => projects.some((p) => p.id === t.project_id)).length} งาน`, `สมาชิก ${members.length} คนจะออกจากทีม (บัญชีของแต่ละคนยังอยู่)`, "ความคิดเห็น แชทกลุ่ม และประวัติการทำงานของทีม"]}
         onConfirm={deleteTeam} />
       <Modal open={modal === "project"} onClose={close} title="สร้างโปรเจกต์ใหม่">
         <form onSubmit={createProject} className="flex flex-col gap-4" noValidate>

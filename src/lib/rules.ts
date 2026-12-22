@@ -43,7 +43,9 @@ export type Action =
   | { type: "startReview"; submissionId: string }
   | { type: "reviewSubmission"; submissionId: string; decision: "approve" | "revise"; feedback: string }
   | { type: "sendMessage"; to: string; body: string }
-  | { type: "markRead"; from: string };
+  | { type: "markRead"; from: string }
+  | { type: "sendProjectMessage"; projectId: string; body: string }
+  | { type: "readProject"; projectId: string; readAt: string }; // readAt: when the newest message I have seen was sent
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const now = () => new Date().toISOString();
@@ -82,6 +84,11 @@ export function sharesTeam(db: DB, a: string, b: string) {
   if (a === b) return false;
   const mine = new Set(db.team_members.filter((m) => m.user_id === a).map((m) => m.team_id));
   return db.team_members.some((m) => m.user_id === b && mine.has(m.team_id));
+}
+/** Messages in a project's group chat that this person has not read yet. */
+export function unreadInProject(db: DB, projectId: string, userId: string | null) {
+  const readAt = Date.parse(db.project_reads.find((r) => r.project_id === projectId && r.user_id === userId)?.read_at ?? "") || 0;
+  return db.project_messages.filter((m) => m.project_id === projectId && m.sender_id !== userId && Date.parse(m.created_at) > readAt);
 }
 const canManage = (role: Role | null) => role === "owner" || role === "admin";
 
@@ -140,7 +147,7 @@ export function teamOfTask(db: DB, taskId: string) {
   return { task, teamId: project?.team_id };
 }
 
-const NO_ROWS: DB = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [], messages: [] };
+const NO_ROWS: DB = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [], messages: [], project_messages: [], project_reads: [] };
 
 /** Replaces everything that came from Supabase with these rows, and keeps what belongs to this browser. */
 function withServerRows(db: DB, account: DB): DB {
@@ -159,6 +166,8 @@ function withServerRows(db: DB, account: DB): DB {
     submissions: merge(db.submissions, account.submissions, (s) => s.task_id),
     activity_logs: merge(db.activity_logs, account.activity_logs, (a) => a.team_id).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
     messages: merge(db.messages, account.messages, (m) => m.id),
+    project_messages: merge(db.project_messages, account.project_messages, (m) => m.project_id),
+    project_reads: merge(db.project_reads, account.project_reads, (r) => r.project_id),
   };
 }
 
@@ -174,7 +183,8 @@ export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "hydrate": {
       // Older versions could create a task in "รอรีวิว" with nothing submitted, which nobody could move. Put those back to work.
-      const saved = action.state.db;
+      const { project_messages, project_reads } = createSeed();
+      const saved: DB = Object.assign({ project_messages, project_reads }, action.state.db); // data saved before projects had a chat
       const tasks = saved.tasks.map((t) => (t.status === "review" && !latestSubmission(saved, t.id) ? { ...t, status: "doing" as const } : t));
       return { ...action.state, db: withInviteCodes({ ...saved, tasks }), hydrated: true };
     }
@@ -293,6 +303,8 @@ export function reducer(state: State, action: Action): State {
         tasks: db.tasks.filter((t) => !taskIds.has(t.id)),
         comments: db.comments.filter((c) => !taskIds.has(c.task_id)),
         submissions: db.submissions.filter((x) => !taskIds.has(x.task_id)),
+        project_messages: db.project_messages.filter((m) => m.project_id !== project.id),
+        project_reads: db.project_reads.filter((r) => r.project_id !== project.id),
       };
       return { ...state, db: log(next, project.team_id, me, "deleted_project", project.name) };
     }
@@ -313,6 +325,8 @@ export function reducer(state: State, action: Action): State {
           comments: db.comments.filter((c) => !taskIds.has(c.task_id)),
           submissions: db.submissions.filter((x) => !taskIds.has(x.task_id)),
           activity_logs: db.activity_logs.filter((a) => a.team_id !== action.teamId),
+          project_messages: db.project_messages.filter((m) => !projectIds.has(m.project_id)),
+          project_reads: db.project_reads.filter((r) => !projectIds.has(r.project_id)),
         },
       };
     }
@@ -390,6 +404,19 @@ export function reducer(state: State, action: Action): State {
       if (!db.messages.some((m) => m.sender_id === action.from && m.recipient_id === me && !m.read_at)) return state;
       const t = now();
       return { ...state, db: { ...db, messages: db.messages.map((m) => (m.sender_id === action.from && m.recipient_id === me && !m.read_at ? { ...m, read_at: t } : m)) } };
+    }
+
+    case "sendProjectMessage": {
+      const body = action.body.trim();
+      const project = db.projects.find((p) => p.id === action.projectId);
+      if (!body || body.length > 2000 || !project || !roleIn(db, project.team_id, me)) return state;
+      const msg = { id: uid(), project_id: project.id, sender_id: me, body, created_at: now() };
+      return { ...state, db: { ...db, project_messages: [...db.project_messages, msg] } };
+    }
+
+    case "readProject": {
+      const others = db.project_reads.filter((r) => r.project_id !== action.projectId || r.user_id !== me);
+      return { ...state, db: { ...db, project_reads: [...others, { project_id: action.projectId, user_id: me, read_at: action.readAt }] } };
     }
   }
   return state;

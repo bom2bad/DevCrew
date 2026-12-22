@@ -71,6 +71,22 @@ export interface DirectMessage {
   read_at: string | null;
 }
 
+/** A message in the group chat of a project. */
+export interface ProjectMessage {
+  id: string;
+  project_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+}
+
+/** How far a person has read a project's group chat. */
+export interface ProjectRead {
+  project_id: string;
+  user_id: string;
+  read_at: string;
+}
+
 /*
   Review workflow (separate from task status on purpose: "sent" is not "done"):
   submitted → in_review → approved (task becomes done)
@@ -142,6 +158,8 @@ export interface DB {
   comments: Comment[];
   activity_logs: ActivityLog[];
   messages: DirectMessage[];
+  project_messages: ProjectMessage[];
+  project_reads: ProjectRead[];
   submissions: Submission[];
 }
 

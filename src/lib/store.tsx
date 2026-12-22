@@ -3,12 +3,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from "react";
 import { keepOnlyFiles } from "./file-store";
 import { isRemote, runRemote, taskError } from "./remote";
-import { canReview, isOnServer, latestSubmission, reducer, roleIn, type Action, type State } from "./rules";
+import { canReview, isOnServer, latestSubmission, reducer, roleIn, unreadInProject, type Action, type State } from "./rules";
 import { createSeed } from "./seed";
 import { loadAccount, supabase } from "./supabase";
 import type { DB, Role, Submission } from "./types";
 
-export { canReview, canSubmit, isOnServer, latestSubmission, moveBlockReason, sharesTeam, teamByCode, type Action } from "./rules";
+export { canReview, canSubmit, isOnServer, latestSubmission, moveBlockReason, sharesTeam, teamByCode, unreadInProject, type Action } from "./rules";
 export { DEMO_JOIN_CODE, DEMO_USER_ID } from "./seed";
 
 const STORAGE_KEY = "devcrew:v5"; // bumped when the seed data shape changes
@@ -28,7 +28,7 @@ interface Store {
   /** Teams the signed-in user belongs to — the same filter RLS applies server-side. */
   myTeamIds: string[];
   roleIn: (teamId: string) => Role | null;
-  /** Unread private messages sent to me. */
+  /** Unread private messages, plus unread messages in the group chats of my projects. */
   unreadCount: number;
   /** Submissions waiting for me to review. */
   reviewQueue: Submission[];
@@ -36,7 +36,7 @@ interface Store {
 
 const StoreContext = createContext<Store | null>(null);
 
-const EMPTY_DB: DB = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], activity_logs: [], messages: [], submissions: [] };
+const EMPTY_DB: DB = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], activity_logs: [], messages: [], project_messages: [], project_reads: [], submissions: [] };
 
 /** Removes data saved under the old CampusCrew name, and stored files whose task no longer exists. */
 function cleanUp(db: DB) {
@@ -106,14 +106,16 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
     turn.current++;
     const { db } = latest.current;
     // Moving a card, changing a field or reading a chat shows at once, and is put back if the server refuses.
-    const instant = action.type === "moveTask" || action.type === "updateTask" || action.type === "markRead";
+    const reading = action.type === "markRead" || action.type === "readProject";
+    const instant = reading || action.type === "moveTask" || action.type === "updateTask";
     if (instant) dispatch(action);
     let problem: string | null = null;
     try {
       await runRemote(db, userId, action);
     } catch (error) {
       problem = taskError(error);
-      if (instant) dispatch({ type: "syncAccount", userId, account: db });
+      // An open chat would mark itself read again at once, over and over: the next load brings the true state instead.
+      if (instant && !reading) dispatch({ type: "syncAccount", userId, account: db });
     }
     const loaded = refresh();
     if (!problem) await loaded; // offline, loading retries for several seconds: tell the user first
@@ -135,7 +137,8 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
     () => state.db.submissions.filter((x) => canReview(state.db, x, state.userId) && latestSubmission(state.db, x.task_id)?.id === x.id),
     [state.db, state.userId],
   );
-  const unreadCount = state.db.messages.filter((m) => m.recipient_id === state.userId && !m.read_at).length;
+  const unreadCount = state.db.messages.filter((m) => m.recipient_id === state.userId && !m.read_at).length
+    + state.db.projects.filter((p) => myTeamIds.includes(p.team_id)).reduce((n, p) => n + unreadInProject(state.db, p.id, state.userId).length, 0);
   const role = useCallback((teamId: string) => roleIn(state.db, teamId, state.userId), [state.db, state.userId]);
 
   return (

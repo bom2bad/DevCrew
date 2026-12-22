@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Lock, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, Lock, MessageCircle, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useState } from "react";
@@ -54,8 +54,12 @@ function ProjectBoard() {
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{project.name}</h1>
           <p className="mt-1 text-muted">{project.description && `${project.description} · `}กำหนดส่ง {formatDate(project.deadline)} ({status === "done" ? "เสร็จแล้ว" : dueLabel(project.deadline)})</p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <AvatarStack users={members} max={4} />
+          <Link href={`/chat?p=${id}`} aria-label="แชทกลุ่มของโปรเจกต์" title="แชทกลุ่มของโปรเจกต์"
+            className="grid size-11 place-items-center rounded-xl border border-line text-muted transition hover:bg-brand/10 hover:text-brand-fg">
+            <MessageCircle className="size-[18px]" />
+          </Link>
           <Button onClick={() => setAdding("todo")}><Plus className="size-4" />เพิ่มงาน</Button>
           {canManage && (
             <Button variant="danger" onClick={() => setConfirming(true)} aria-label="ลบโปรเจกต์" title="ลบโปรเจกต์" className="px-3">
@@ -86,7 +90,7 @@ function ProjectBoard() {
 
       <TaskDrawer taskId={openTask} onClose={() => setOpenTask(null)} />
       <ConfirmDelete open={confirming} onClose={() => setConfirming(false)} title="ลบโปรเจกต์" name={project.name}
-        consequences={[`งานทั้งหมด ${all.length} งานในโปรเจกต์นี้`, "ความคิดเห็นทั้งหมดในงานเหล่านั้น"]}
+        consequences={[`งานทั้งหมด ${all.length} งานในโปรเจกต์นี้`, "ความคิดเห็นทั้งหมดในงานเหล่านั้น", "แชทกลุ่มของโปรเจกต์"]}
         onConfirm={() => {
           router.replace(`/teams/${team.id}`);
           act({ type: "deleteProject", projectId: project.id }).then((problem) => toast(problem ?? `ลบโปรเจกต์ “${project.name}” แล้ว`, !!problem));

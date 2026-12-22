@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { moveBlockReason, reducer, type Action, type State } from "./rules.ts";
+import { moveBlockReason, reducer, unreadInProject, type Action, type State } from "./rules.ts";
 import { createSeed } from "./seed.ts";
 import type { DB, Role } from "./types.ts";
 import { projectSchema, taskSchema } from "./validations.ts";
 
 const account = (rows: Partial<DB>): DB =>
-  ({ profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [], messages: [], ...rows });
+  ({ profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [], messages: [], project_messages: [], project_reads: [], ...rows });
 
 /** One team, one project. Actions run as whoever is named first. */
 function setup(roles: Record<string, Role>) {
@@ -15,7 +15,7 @@ function setup(roles: Record<string, Role>) {
     teams: [{ id: "t", name: "Team", description: "", owner_id: "own", created_at: "" }],
     team_members: Object.entries(roles).map(([id, role]) => ({ id, team_id: "t", user_id: id, role })),
     projects: [{ id: "p", team_id: "t", name: "Project", description: "", status: "active", deadline: "" }],
-    tasks: [], comments: [], activity_logs: [], messages: [], submissions: [],
+    tasks: [], comments: [], activity_logs: [], messages: [], project_messages: [], project_reads: [], submissions: [],
   };
   let state: State = { db, userId: null, hydrated: true };
   const as = (userId: string, action: Action) => { state = reducer({ ...state, userId }, action); return state.db; };
@@ -169,4 +169,17 @@ test("signing out removes private messages and teammates that came from the serv
   assert.ok(reducer(real, { type: "markRead", from: bob }).db.messages[1].read_at);
   const out = reducer(real, { type: "logout" }).db;
   assert.deepEqual([out.messages.map((m) => m.body), out.profiles.map((p) => p.id)], [["local"], ["own", "mem"]]);
+});
+
+test("a project's group chat is for its team, and counts unread messages per person", () => {
+  const { as } = setup({ own: "owner", mem: "member" });
+  assert.equal(as("stranger", { type: "sendProjectMessage", projectId: "p", body: "hi" }).project_messages.length, 0);
+  let db = as("own", { type: "sendProjectMessage", projectId: "p", body: " hello " });
+  assert.equal(db.project_messages[0].body, "hello");
+  assert.equal(unreadInProject(db, "p", "own").length, 0); // my own message is not unread
+  assert.equal(unreadInProject(db, "p", "mem").length, 1);
+  db = as("mem", { type: "readProject", projectId: "p", readAt: db.project_messages[0].created_at });
+  assert.equal(unreadInProject(db, "p", "mem").length, 0);
+  db = as("own", { type: "deleteProject", projectId: "p" });
+  assert.deepEqual([db.project_messages, db.project_reads], [[], []]);
 });

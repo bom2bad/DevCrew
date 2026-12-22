@@ -15,6 +15,8 @@ export function isRemote(action: Action): boolean {
       return isOnServer(action.teamId);
     case "deleteProject":
     case "createTask":
+    case "sendProjectMessage":
+    case "readProject":
       return isOnServer(action.projectId);
     case "moveTask":
     case "updateTask":
@@ -91,6 +93,14 @@ export async function runRemote(db: DB, me: string, action: Action): Promise<voi
 
     case "markRead":
       await supabase.from("direct_messages").update({ read_at: new Date().toISOString() }).eq("sender_id", action.from).eq("recipient_id", me).is("read_at", null).throwOnError();
+      return;
+
+    case "sendProjectMessage":
+      await supabase.from("project_messages").insert({ project_id: action.projectId, sender_id: me, body: action.body.trim() }).throwOnError();
+      return;
+
+    case "readProject":
+      await supabase.from("project_reads").upsert({ project_id: action.projectId, user_id: me, read_at: action.readAt }).throwOnError();
       return;
   }
 

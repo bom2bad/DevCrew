@@ -103,6 +103,23 @@ create table direct_messages (
   check (sender_id <> recipient_id)
 );
 
+-- Group chat of a project: everyone in the project's team is in it.
+create table project_messages (
+  id         uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects (id) on delete cascade,
+  sender_id  uuid not null references profiles (id) on delete cascade,
+  body       text not null check (char_length(body) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+
+-- How far each person has read a project's chat: anything newer is unread.
+create table project_reads (
+  project_id uuid not null references projects (id) on delete cascade,
+  user_id    uuid not null references profiles (id) on delete cascade,
+  read_at    timestamptz not null,
+  primary key (project_id, user_id)
+);
+
 -- Work submissions. Each send is a new version, so the full review history is kept.
 create table submissions (
   id           uuid primary key default gen_random_uuid(),
@@ -153,6 +170,7 @@ create index on tasks (project_id, completed_at desc) where status = 'done'; -- 
 create index on comments (task_id);
 create index on activity_logs (team_id, created_at desc);
 create index on direct_messages (sender_id, recipient_id, created_at);
+create index on project_messages (project_id, created_at);
 create index on submissions (task_id, version desc);
 create index on submissions (status) where status in ('submitted', 'in_review'); -- review queue
 create index on direct_messages (recipient_id) where read_at is null; -- unread badge
@@ -343,6 +361,8 @@ alter table tasks         enable row level security;
 alter table comments      enable row level security;
 alter table activity_logs enable row level security;
 alter table direct_messages enable row level security;
+alter table project_messages enable row level security;
+alter table project_reads enable row level security;
 alter table submissions      enable row level security;
 alter table submission_files enable row level security;
 
@@ -354,6 +374,8 @@ grant select on all tables in schema public to authenticated;
 grant update, delete on teams, team_members to authenticated; -- rows are added by create_team, join_team and invite_member
 grant insert, update, delete on projects, tasks to authenticated;
 grant insert on comments, activity_logs, direct_messages, submission_files to authenticated;
+grant insert (project_id, sender_id, body) on project_messages to authenticated; -- not created_at: the server sets the time
+grant insert, update on project_reads to authenticated;
 grant update (username, avatar_url, color, title) on profiles to authenticated;
 grant update (read_at) on direct_messages to authenticated;
 revoke execute on all functions in schema public from public, anon;
@@ -404,6 +426,13 @@ create policy "activity insert" on activity_logs for insert to authenticated wit
 create policy "dm read"   on direct_messages for select to authenticated using (auth.uid() in (sender_id, recipient_id));
 create policy "dm insert" on direct_messages for insert to authenticated with check (sender_id = auth.uid() and shares_team(recipient_id));
 create policy "dm mark read" on direct_messages for update to authenticated using (recipient_id = auth.uid()) with check (recipient_id = auth.uid());
+
+-- project_messages: the project's team reads and writes, as yourself; project_reads: only your own
+create policy "project chat read"   on project_messages for select to authenticated using (is_member(team_of_project(project_id)));
+create policy "project chat insert" on project_messages for insert to authenticated with check (sender_id = auth.uid() and is_member(team_of_project(project_id)));
+create policy "reads read"   on project_reads for select to authenticated using (user_id = auth.uid());
+create policy "reads insert" on project_reads for insert to authenticated with check (user_id = auth.uid() and is_member(team_of_project(project_id)));
+create policy "reads update" on project_reads for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid() and is_member(team_of_project(project_id)));
 
 -- submissions: the whole team can read (so everyone sees progress); writes only through the functions above
 create policy "submissions read" on submissions for select to authenticated using (is_member(team_of_task(task_id)));
