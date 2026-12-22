@@ -1,6 +1,7 @@
 // The .ts extension lets Node run this file directly in the tests.
 import { createSeed, DEMO_USER_ID } from "./seed.ts";
-import type { ActivityAction, Attachment, DB, Priority, Profile, Role, Submission, Task, TaskStatus } from "./types";
+import type { Account } from "./supabase";
+import type { ActivityAction, Attachment, DB, Priority, Role, Submission, Task, TaskStatus } from "./types";
 
 /*
   Local "backend" for the demo.
@@ -19,7 +20,8 @@ export interface State {
 export type Action =
   | { type: "hydrate"; state: Omit<State, "hydrated"> }
   | { type: "login"; userId: string }
-  | { type: "signIn"; profile: Profile }
+  | { type: "signIn"; userId: string; account: Account }
+  | { type: "syncAccount"; userId: string; account: Account }
   | { type: "logout" }
   | { type: "sessionEnded" }
   | { type: "reset" }
@@ -45,8 +47,8 @@ export type Action =
 const uid = () => Math.random().toString(36).slice(2, 10);
 const now = () => new Date().toISOString();
 
-/** Supabase accounts have a UUID; people in the demo data have short ids like "u1". */
-export const isRealUser = (id: string | null) => id?.length === 36;
+/** Accounts and teams on Supabase have a UUID; the demo data has short ids like "u1". */
+export const isOnServer = (id: string | null) => id?.length === 36;
 
 export function roleIn(db: DB, teamId: string, userId: string | null): Role | null {
   return db.team_members.find((m) => m.team_id === teamId && m.user_id === userId)?.role ?? null;
@@ -128,14 +130,30 @@ export function reducer(state: State, action: Action): State {
     case "logout":
       return { ...state, userId: null };
     case "sessionEnded":
-      return isRealUser(me) ? { ...state, userId: null } : state;
+      return isOnServer(me) ? { ...state, userId: null } : state;
     case "reset": {
       const seed = createSeed();
-      if (!isRealUser(me)) return { db: seed, userId: DEMO_USER_ID, hydrated: true };
+      if (!isOnServer(me)) return { db: seed, userId: DEMO_USER_ID, hydrated: true };
       return { ...state, db: { ...seed, profiles: [...seed.profiles, ...db.profiles.filter((p) => p.id === me)] } };
     }
     case "signIn":
-      return { ...state, userId: action.profile.id, db: { ...db, profiles: [...db.profiles.filter((p) => p.id !== action.profile.id), action.profile] } };
+    case "syncAccount": {
+      // A background refresh that finishes after signing out must not sign the user back in.
+      if (action.type === "syncAccount" && action.userId !== me) return state;
+      const { profiles, teams, team_members } = action.account;
+      const fresh = new Set(profiles.map((p) => p.id));
+      return {
+        ...state,
+        userId: action.userId,
+        db: {
+          ...db,
+          // Keep profiles of people who left: their old comments still show a name.
+          profiles: [...db.profiles.filter((p) => !fresh.has(p.id)), ...profiles],
+          teams: [...db.teams.filter((t) => !isOnServer(t.id)), ...teams],
+          team_members: [...db.team_members.filter((m) => !isOnServer(m.team_id)), ...team_members],
+        },
+      };
+    }
   }
 
   // Everything below requires a signed-in user.

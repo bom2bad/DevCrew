@@ -82,9 +82,26 @@ test("dates must be real YYYY-MM-DD dates", () => {
 test("an ended Supabase session signs out real accounts, not the demo user", () => {
   const db = setup({ own: "owner" }).as("own", { type: "sessionEnded" });
   const id = "11111111-1111-4111-8111-111111111111";
-  const real = reducer({ db, userId: null, hydrated: true }, { type: "signIn", profile: { id, username: "Ann", email: "ann@example.com", color: "#86efac" } });
+  const real = reducer({ db, userId: null, hydrated: true }, { type: "signIn", userId: id, account: { profiles: [{ id, username: "Ann", email: "ann@example.com", color: "#86efac" }], teams: [], team_members: [] } });
   assert.equal(real.userId, id);
   assert.equal(reducer(real, { type: "reset" }).db.profiles.filter((p) => p.id === id).length, 1);
   assert.equal(reducer(real, { type: "sessionEnded" }).userId, null);
   assert.equal(reducer({ ...real, userId: "u1" }, { type: "sessionEnded" }).userId, "u1");
+});
+
+test("a refresh replaces server teams, keeps local ones, and never signs anyone in", () => {
+  const [ann, gone, fresh] = ["1", "2", "3"].map((n) => `${n.repeat(8)}-1111-4111-8111-111111111111`);
+  const account = (teamId: string) => ({
+    profiles: [{ id: ann, username: "Ann", email: "ann@example.com", color: "#86efac" }],
+    teams: [{ id: teamId, name: "Server", description: "", owner_id: ann, created_at: "" }],
+    team_members: [{ id: teamId, team_id: teamId, user_id: ann, role: "owner" as const }],
+  });
+  const db = setup({ own: "owner" }).as("own", { type: "sessionEnded" });
+  const before = reducer({ db, userId: null, hydrated: true }, { type: "signIn", userId: ann, account: account(gone) });
+  const after = reducer(before, { type: "syncAccount", userId: ann, account: account(fresh) });
+  assert.deepEqual(after.db.teams.map((t) => t.id), ["t", fresh]);
+  assert.deepEqual(after.db.team_members.map((m) => m.team_id), ["t", fresh]);
+  assert.ok(after.db.profiles.some((p) => p.id === "own"));
+  const signedOut = { ...before, userId: null };
+  assert.equal(reducer(signedOut, { type: "syncAccount", userId: ann, account: account(fresh) }), signedOut);
 });

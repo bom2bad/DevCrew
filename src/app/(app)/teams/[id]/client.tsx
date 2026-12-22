@@ -7,22 +7,26 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ActivityFeed } from "@/components/activity-feed";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { InviteCode } from "@/components/invite-code";
 import { useToast } from "@/components/providers";
 import { Avatar, Button, EmptyState, Field, inputClass, Modal, PageHeader, Progress } from "@/components/ui";
-import { useStore } from "@/lib/store";
+import { isOnServer, useStore } from "@/lib/store";
+import { supabase, teamError } from "@/lib/supabase";
 import { ROLE_LABEL, type Role } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { fieldErrors, projectSchema } from "@/lib/validations";
 
 export default function TeamDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { db, me, roleIn, dispatch } = useStore();
+  const { db, me, roleIn, dispatch, refresh } = useStore();
   const toast = useToast();
   const [modal, setModal] = useState<"project" | "invite" | null>(null);
   const [form, setForm] = useState({ name: "", description: "", deadline: "" });
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const online = isOnServer(id);
   const router = useRouter();
 
   const team = db.teams.find((t) => t.id === id);
@@ -31,7 +35,7 @@ export default function TeamDetailPage() {
   // Same rule as the RLS policy: non-members can't see the team at all.
   if (!team || !myRole) {
     return (
-      <EmptyState icon={<Lock className="size-6" />} title="ไม่พบทีมนี้" text="ทีมอาจถูกลบ หรือคุณไม่ได้เป็นสมาชิก ขอให้เจ้าของทีมส่งคำเชิญมาที่อีเมลของคุณ"
+      <EmptyState icon={<Lock className="size-6" />} title="ไม่พบทีมนี้" text="ทีมอาจถูกลบ หรือคุณไม่ได้เป็นสมาชิก ขอโค้ดเชิญจากเจ้าของทีมแล้วใส่ในหน้าโปรเจกต์"
         action={<Link href="/projects" className="text-sm font-semibold text-brand-fg underline-offset-4 hover:underline">กลับไปหน้าโปรเจกต์</Link>} />
     );
   }
@@ -52,8 +56,18 @@ export default function TeamDetailPage() {
     close();
   };
 
-  const invite = (e: React.FormEvent) => {
+  const invite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (online) {
+      setBusy(true);
+      const { error } = await supabase.rpc("invite_member", { p_team: id, p_email: email });
+      if (!error) await refresh();
+      setBusy(false);
+      if (error) return setErrors({ email: teamError(error) });
+      toast("เพิ่มสมาชิกเข้าทีมแล้ว");
+      setEmail("");
+      return close();
+    }
     const user = db.profiles.find((p) => p.email.toLowerCase() === email.trim().toLowerCase());
     if (!user) return setErrors({ email: "ไม่พบผู้ใช้ที่ใช้อีเมลนี้ ให้เพื่อนสมัครสมาชิกก่อน" });
     if (members.some((m) => m.user_id === user.id)) return setErrors({ email: `${user.username} อยู่ในทีมแล้ว` });
@@ -61,6 +75,24 @@ export default function TeamDetailPage() {
     toast(`เพิ่ม ${user.username} เข้าทีมแล้ว`);
     setEmail("");
     close();
+  };
+
+  const setRole = async (userId: string, name: string, role: Role) => {
+    // .single() turns "no row changed" (not allowed, or already gone) into an error.
+    if (online && (await supabase.from("team_members").update({ role }).eq("team_id", id).eq("user_id", userId).select("id").single()).error) {
+      return toast("เปลี่ยนบทบาทไม่สำเร็จ ลองใหม่อีกครั้ง");
+    }
+    dispatch({ type: "setRole", teamId: id, userId, role });
+    toast(`เปลี่ยนบทบาท ${name} แล้ว`);
+  };
+
+  const deleteTeam = async () => {
+    if (online && (await supabase.from("teams").delete().eq("id", id).select("id").single()).error) {
+      return toast("ลบทีมไม่สำเร็จ ลองใหม่อีกครั้ง");
+    }
+    router.replace("/projects");
+    dispatch({ type: "deleteTeam", teamId: id });
+    toast(`ลบทีม “${team.name}” แล้ว`);
   };
 
   return (
@@ -127,7 +159,7 @@ export default function TeamDetailPage() {
                     )}
                     {myRole === "owner" && m.role !== "owner" ? (
                       <select aria-label={`บทบาทของ ${u.username}`} value={m.role}
-                        onChange={(e) => { dispatch({ type: "setRole", teamId: id, userId: u.id, role: e.target.value as Role }); toast(`เปลี่ยนบทบาท ${u.username} แล้ว`); }}
+                        onChange={(e) => setRole(u.id, u.username, e.target.value as Role)}
                         className="min-h-9 cursor-pointer rounded-lg border border-line bg-base px-2 text-xs">
                         <option value="admin">แอดมิน</option>
                         <option value="member">สมาชิก</option>
@@ -155,11 +187,7 @@ export default function TeamDetailPage() {
 
       <ConfirmDelete open={confirming} onClose={() => setConfirming(false)} title="ลบทีม" name={team.name}
         consequences={[`โปรเจกต์ ${projects.length} โปรเจกต์ และงาน ${db.tasks.filter((t) => projects.some((p) => p.id === t.project_id)).length} งาน`, `สมาชิก ${members.length} คนจะออกจากทีม (บัญชีของแต่ละคนยังอยู่)`, "ความคิดเห็นและประวัติการทำงานของทีม"]}
-        onConfirm={() => {
-          router.replace("/projects");
-          dispatch({ type: "deleteTeam", teamId: team.id });
-          toast(`ลบทีม “${team.name}” แล้ว`);
-        }} />
+        onConfirm={deleteTeam} />
       <Modal open={modal === "project"} onClose={close} title="สร้างโปรเจกต์ใหม่">
         <form onSubmit={createProject} className="flex flex-col gap-4" noValidate>
           <Field label="ชื่อโปรเจกต์" error={errors.name}>
@@ -176,11 +204,12 @@ export default function TeamDetailPage() {
       </Modal>
 
       <Modal open={modal === "invite"} onClose={close} title="เชิญสมาชิกเข้าทีม">
+        {online && <InviteCode teamId={id} />}
         <form onSubmit={invite} className="flex flex-col gap-4" noValidate>
           <Field label="อีเมลของเพื่อนร่วมทีม" error={errors.email} hint="ต้องเป็นอีเมลที่สมัครสมาชิก DevCrew แล้ว">
             {(fid, d) => <input id={fid} type="email" aria-describedby={d} aria-invalid={!!errors.email} className={inputClass} placeholder="teammate@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({}); }} />}
           </Field>
-          <Button type="submit" className="mt-2">เชิญเข้าทีม</Button>
+          <Button type="submit" disabled={busy} className="mt-2">เชิญเข้าทีม</Button>
         </form>
       </Modal>
     </>

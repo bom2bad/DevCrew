@@ -1,14 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronRight, CircleCheckBig, Folder, Plus, Users } from "lucide-react";
+import { ChevronRight, CircleCheckBig, Folder, KeyRound, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useToast } from "@/components/providers";
 import { AvatarStack, Button, EmptyState, Field, inputClass, Modal, PageHeader, Panel, PanelTitle } from "@/components/ui";
 import { ProjectCard } from "@/components/widgets";
-import { useStore } from "@/lib/store";
+import { isOnServer, useStore } from "@/lib/store";
+import { supabase, teamError } from "@/lib/supabase";
 import { ROLE_LABEL } from "@/lib/types";
 import { cn, projectProgress } from "@/lib/utils";
 import { fieldErrors, teamSchema } from "@/lib/validations";
@@ -20,11 +21,13 @@ const TABS = [
 ];
 
 function ProjectsView() {
-  const { db, myTeamIds, roleIn, dispatch } = useStore();
+  const { db, me, myTeamIds, roleIn, dispatch, refresh } = useStore();
   const params = useSearchParams();
   const router = useRouter();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  const [modal, setModal] = useState<"create" | "join" | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ name: "", description: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -40,21 +43,45 @@ function ProjectsView() {
   const setTab = (t: ProjectTab) => router.replace(t === "done" ? "/projects?tab=done" : "/projects", { scroll: false });
   const shown = tab === "done" ? finished : ongoing;
 
-  const submit = (e: React.FormEvent) => {
+  const online = isOnServer(me?.id ?? null);
+  const open = (m: typeof modal) => { setErrors({}); setModal(m); };
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const r = teamSchema.safeParse(form);
     if (!r.success) return setErrors(fieldErrors(r.error));
-    dispatch({ type: "createTeam", ...r.data });
+    if (online) {
+      setBusy(true);
+      const { error } = await supabase.rpc("create_team", { p_name: r.data.name, p_description: r.data.description });
+      if (!error) await refresh();
+      setBusy(false);
+      if (error) return setErrors({ name: teamError(error) });
+    } else dispatch({ type: "createTeam", ...r.data });
     toast(`สร้างทีม "${r.data.name}" แล้ว`);
-    setOpen(false);
+    open(null);
     setForm({ name: "", description: "" });
-    setErrors({});
   };
+
+  const join = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) return setErrors({ code: "ใส่โค้ดที่ได้จากหัวหน้าทีม" });
+    setBusy(true);
+    const { data: teamId, error } = await supabase.rpc("join_team", { p_code: code });
+    if (!error) await refresh();
+    setBusy(false);
+    if (error) return setErrors({ code: teamError(error) });
+    toast("เข้าร่วมทีมแล้ว");
+    open(null);
+    setCode("");
+    router.push(`/teams/${teamId}`);
+  };
+
+  const joinButton = online && <Button variant="ghost" onClick={() => open("join")}><KeyRound className="size-4" />ใส่โค้ดเข้าทีม</Button>;
 
   return (
     <>
       <PageHeader title="โปรเจกต์" sub="โปรเจกต์และทีมทั้งหมดที่คุณเป็นสมาชิก"
-        action={<Button onClick={() => setOpen(true)}><Plus className="size-4" />สร้างทีม</Button>} />
+        action={<div className="flex flex-wrap gap-2">{joinButton}<Button onClick={() => open("create")}><Plus className="size-4" />สร้างทีม</Button></div>} />
 
       {/* Projects take the main column; teams sit beside them on wide screens instead of leaving empty space */}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -120,12 +147,21 @@ function ProjectsView() {
             </ul>
           ) : (
             <EmptyState icon={<Users className="size-6" />} title="ยังไม่มีทีม" text="สร้างทีมสำหรับโปรเจกต์ของคุณ แล้วเชิญเพื่อนร่วมทีมเข้ามาทำงานด้วยกัน"
-              action={<Button onClick={() => setOpen(true)}><Plus className="size-4" />สร้างทีม</Button>} />
+              action={<div className="flex flex-wrap justify-center gap-2">{joinButton}<Button onClick={() => open("create")}><Plus className="size-4" />สร้างทีม</Button></div>} />
           )}
         </Panel>
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="สร้างทีมใหม่">
+      <Modal open={modal === "join"} onClose={() => open(null)} title="เข้าทีมด้วยโค้ด">
+        <form onSubmit={join} className="flex flex-col gap-4" noValidate>
+          <Field label="โค้ดเชิญ" error={errors.code} hint="ขอโค้ด 8 ตัวจากเจ้าของทีมหรือแอดมิน">
+            {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!errors.code} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} className={`${inputClass} font-mono uppercase tracking-widest`} placeholder="XXXX-XXXX" value={code} onChange={(e) => { setCode(e.target.value); setErrors({}); }} />}
+          </Field>
+          <Button type="submit" disabled={busy} className="mt-2">เข้าร่วมทีม</Button>
+        </form>
+      </Modal>
+
+      <Modal open={modal === "create"} onClose={() => open(null)} title="สร้างทีมใหม่">
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field label="ชื่อทีม" error={errors.name}>
             {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!errors.name} className={inputClass} placeholder="เช่น Dev Team" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}
@@ -133,7 +169,7 @@ function ProjectsView() {
           <Field label="คำอธิบาย (ไม่บังคับ)" error={errors.description}>
             {(id, d) => <textarea id={id} aria-describedby={d} rows={3} className={`${inputClass} py-2.5`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
           </Field>
-          <Button type="submit" className="mt-2">สร้างทีม</Button>
+          <Button type="submit" disabled={busy} className="mt-2">สร้างทีม</Button>
         </form>
       </Modal>
     </>

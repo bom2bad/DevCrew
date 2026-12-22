@@ -4,7 +4,7 @@ import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/components/providers";
 import { Avatar, Button, Field, inputClass, PageHeader } from "@/components/ui";
-import { isRealUser, useStore } from "@/lib/store";
+import { isOnServer, useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { POSITION_SUGGESTIONS } from "@/lib/types";
@@ -13,7 +13,7 @@ import { registerSchema } from "@/lib/validations";
 const COLORS = ["#86efac", "#c4b5fd", "#fdba74", "#7dd3fc", "#f9a8d4"];
 
 export default function SettingsPage() {
-  const { me, dispatch } = useStore();
+  const { me, dispatch, refresh } = useStore();
   const toast = useToast();
   const [username, setUsername] = useState(me?.username ?? "");
   const [title, setTitle] = useState(me?.title ?? "");
@@ -27,7 +27,7 @@ export default function SettingsPage() {
     const r = registerSchema.shape.username.safeParse(username);
     if (!r.success) return setError(r.error.issues[0].message);
     const position = title.trim().slice(0, 40);
-    if (isRealUser(me.id)) {
+    if (isOnServer(me.id)) {
       const { error } = await supabase.from("profiles").update({ username: r.data, title: position || null, color }).eq("id", me.id);
       if (error) return setError("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
     }
@@ -74,8 +74,8 @@ export default function SettingsPage() {
 
         <section className="rounded-2xl border border-line bg-panel p-6">
           <h2 className="font-semibold">ข้อมูลเดโม</h2>
-          <p className="mt-1 text-sm text-muted">{isRealUser(me.id) ? "บัญชีและโปรไฟล์ของคุณอยู่บนเซิร์ฟเวอร์แล้ว แต่ทีม งาน และแชทยังเก็บไว้ในเบราว์เซอร์นี้ ล้างแล้วทีมและงานที่สร้างไว้จะหายไป" : "เวอร์ชันนี้เก็บข้อมูลไว้ในเบราว์เซอร์ (localStorage) ล้างแล้วจะกลับไปเป็นข้อมูลตัวอย่างและเข้าสู่ระบบเป็น \"Bom\""}</p>
-          <Button variant="ghost" className="mt-4" onClick={() => { if (confirm("ล้างข้อมูลทั้งหมดและกลับไปเป็นข้อมูลตัวอย่าง?")) { dispatch({ type: "reset" }); toast("รีเซ็ตข้อมูลเดโมแล้ว"); } }}>
+          <p className="mt-1 text-sm text-muted">{isOnServer(me.id) ? "บัญชีและทีมของคุณอยู่บนเซิร์ฟเวอร์แล้ว แต่โปรเจกต์ งาน และแชทยังเก็บไว้ในเบราว์เซอร์นี้ ล้างแล้วโปรเจกต์และงานที่สร้างไว้จะหายไป" : "เวอร์ชันนี้เก็บข้อมูลไว้ในเบราว์เซอร์ (localStorage) ล้างแล้วจะกลับไปเป็นข้อมูลตัวอย่างและเข้าสู่ระบบเป็น \"Bom\""}</p>
+          <Button variant="ghost" className="mt-4" onClick={() => { if (confirm("ล้างข้อมูลทั้งหมดและกลับไปเป็นข้อมูลตัวอย่าง?")) { dispatch({ type: "reset" }); refresh(); toast("รีเซ็ตข้อมูลเดโมแล้ว"); } }}>
             <RotateCcw className="size-4" />รีเซ็ตข้อมูลเดโม
           </Button>
         </section>

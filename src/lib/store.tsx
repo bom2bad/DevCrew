@@ -2,12 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from "react";
 import { keepOnlyFiles } from "./file-store";
-import { canReview, latestSubmission, reducer, roleIn, type Action, type State } from "./rules";
+import { canReview, isOnServer, latestSubmission, reducer, roleIn, type Action, type State } from "./rules";
 import { createSeed } from "./seed";
-import { loadProfile, supabase } from "./supabase";
+import { loadAccount, supabase } from "./supabase";
 import type { DB, Role, Submission } from "./types";
 
-export { canReview, canSubmit, isRealUser, latestSubmission, moveBlockReason, sharesTeam } from "./rules";
+export { canReview, canSubmit, isOnServer, latestSubmission, moveBlockReason, sharesTeam } from "./rules";
 export { DEMO_USER_ID } from "./seed";
 
 const STORAGE_KEY = "devcrew:v5"; // bumped when the seed data shape changes
@@ -17,6 +17,8 @@ interface Store {
   me: DB["profiles"][number] | null;
   hydrated: boolean;
   dispatch: React.Dispatch<Action>;
+  /** Loads teams and teammates from Supabase again. Does nothing for the demo user; keeps the saved copy when offline. */
+  refresh: () => Promise<void>;
   /** Teams the signed-in user belongs to — the same filter RLS applies server-side. */
   myTeamIds: string[];
   roleIn: (teamId: string) => Role | null;
@@ -60,8 +62,11 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
     // Real accounts: Supabase says who is signed in when the page opens (also after the link in the confirmation email).
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session)) dispatch({ type: "sessionEnded" });
-      // Offline: keep the profile saved in this browser.
-      else if (event === "INITIAL_SESSION") loadProfile(session!.user.id).then((profile) => dispatch({ type: "signIn", profile }), () => {});
+      // Offline: keep the copy saved in this browser.
+      else if (event === "INITIAL_SESSION") {
+        const userId = session!.user.id;
+        loadAccount(userId).then((account) => dispatch({ type: "signIn", userId, account }), () => {});
+      }
     });
     return () => { window.removeEventListener("storage", onStorage); data.subscription.unsubscribe(); };
   }, []);
@@ -74,6 +79,18 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
       onSaveError();
     }
   }, [state, onSaveError]);
+
+  const { userId } = state;
+  const refresh = useCallback(async () => {
+    if (!userId || !isOnServer(userId)) return;
+    try { dispatch({ type: "syncAccount", userId, account: await loadAccount(userId) }); } catch { /* offline: keep the saved copy */ }
+  }, [userId]);
+
+  // Coming back to the tab shows teammates who joined in the meantime.
+  useEffect(() => {
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refresh]);
 
   const me = state.db.profiles.find((p) => p.id === state.userId) ?? null;
   const myTeamIds = useMemo(
@@ -88,7 +105,7 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
   const role = useCallback((teamId: string) => roleIn(state.db, teamId, state.userId), [state.db, state.userId]);
 
   return (
-    <StoreContext.Provider value={{ db: state.db, me, hydrated: state.hydrated, dispatch, myTeamIds, roleIn: role, unreadCount, reviewQueue }}>
+    <StoreContext.Provider value={{ db: state.db, me, hydrated: state.hydrated, dispatch, refresh, myTeamIds, roleIn: role, unreadCount, reviewQueue }}>
       {children}
     </StoreContext.Provider>
   );

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useStore, DEMO_USER_ID } from "@/lib/store";
-import { authErrors, loadProfile, supabase } from "@/lib/supabase";
+import { authErrors, loadAccount, supabase } from "@/lib/supabase";
 import { fieldErrors, loginSchema, registerSchema } from "@/lib/validations";
 import { Logo } from "./app-shell";
 import { Button, Field, inputClass } from "./ui";
@@ -40,10 +40,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     else if (!data.session) setSentTo(email);
     else {
       try {
-        dispatch({ type: "signIn", profile: await loadProfile(data.session.user.id) });
+        const userId = data.session.user.id;
+        dispatch({ type: "signIn", userId, account: await loadAccount(userId) });
         setForm({ username: "", email: "", password: "" }); // Next keeps this page's state after leaving it
       } catch {
-        setErrors({ form: "โหลดโปรไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง" });
+        setErrors({ form: "โหลดข้อมูลบัญชีไม่สำเร็จ ลองใหม่อีกครั้ง" });
       }
     }
     setLoading(false);

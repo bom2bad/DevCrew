@@ -22,7 +22,7 @@
 - **หน้าหลัก**: ทักทายพร้อมงานที่ใกล้กำหนดที่สุด การ์ดสถิติพร้อม sparkline กระดานงาน โปรเจกต์ของฉัน ปฏิทินกำหนดส่ง และกิจกรรมล่าสุด
 - **ธีมมืด / สว่าง**: สลับได้จากแถบบน ระบบจำค่าไว้และไม่กระพริบตอนเปิดหน้า
 - **ค้นหาทั่วทั้งแอป (Ctrl K)** และ **กระดิ่งแจ้งเตือน** งานของฉันที่ใกล้กำหนด
-- **Team management**: สร้างทีม เชิญสมาชิกด้วยอีเมล (ในเดโมลองเชิญ `nan@example.com` เข้าทีม Web Platform ได้) และกำหนดบทบาท Owner / Admin / Member
+- **Team management**: สร้างทีม เชิญสมาชิกด้วยอีเมล (ในเดโมลองเชิญ `nan@example.com` เข้าทีม Web Platform ได้) หรือส่งโค้ด 8 ตัวให้เพื่อนใส่เพื่อเข้าทีม (เฉพาะบัญชีจริง เปลี่ยนโค้ดได้เมื่อหลุด) และกำหนดบทบาท Owner / Admin / Member
 - **Kanban board**: ลากวางการ์ดได้ทั้งเมาส์ ทัชสกรีน และคีย์บอร์ด หรือกดปุ่ม ⋮ เพื่อย้ายสถานะ เพิ่มงานจากคอลัมน์ "รอดำเนินการ" และ "กำลังดำเนินการ" ค้นหา กรองตามโปรเจกต์ และกรองเฉพาะ "งานของฉัน"
 - **แท็บโปรเจกต์ "กำลังทำ / เสร็จแล้ว"** ในหน้าโปรเจกต์: โปรเจกต์ย้ายไปแท็บเสร็จแล้วเองเมื่อทุกงานเสร็จ การ์ดบอกวันที่เสร็จ และบอกว่าส่งทันกำหนดหรือไม่
 - **ลบโปรเจกต์และทีม**: ต้องพิมพ์ชื่อเพื่อยืนยัน และบอกก่อนว่าจะมีอะไรถูกลบไปด้วย เจ้าของและแอดมินลบโปรเจกต์ได้ ส่วนทีมลบได้เฉพาะเจ้าของ
@@ -47,7 +47,7 @@
 | Drag & drop | @dnd-kit/core |
 | Validation | Zod (มี schema ชุดเดียวใช้ร่วมกันได้ทั้ง client และ server) |
 | Icons | lucide-react |
-| Auth และโปรไฟล์ | Supabase (PostgreSQL + Row Level Security, `supabase/schema.sql`) ส่วนทีม งาน และแชทยังเก็บในเบราว์เซอร์ |
+| Auth, โปรไฟล์ และทีม | Supabase (PostgreSQL + Row Level Security, `supabase/schema.sql`) ส่วนโปรเจกต์ งาน และแชทยังเก็บในเบราว์เซอร์ |
 
 ## การรันบนเครื่อง
 
@@ -81,19 +81,19 @@ src/
     ├── types.ts              Type ที่ตรงกับตารางในฐานข้อมูล
     ├── rules.ts              Reducer + ตรวจสิทธิ์ + activity log (มี test ใน rules.test.ts)
     ├── store.tsx             ต่อ reducer เข้ากับ React และ localStorage
-    ├── supabase.ts           ตัวเชื่อม Supabase, โหลดโปรไฟล์, ข้อความ error ตอนล็อกอิน
+    ├── supabase.ts           ตัวเชื่อม Supabase, โหลดบัญชีและทีม, ข้อความ error
     ├── validations.ts        Zod schemas
     ├── file-store.ts         เก็บไฟล์ที่ส่งไว้ใน IndexedDB (แทน Supabase Storage ในเดโม)
     ├── seed.ts               ข้อมูลตัวอย่าง (วันที่คำนวณจากวันปัจจุบัน)
     └── utils.ts
-supabase/schema.sql           10 ตาราง, foreign keys, indexes, RLS, ฟังก์ชัน workflow, Storage bucket
+supabase/schema.sql           11 ตาราง, foreign keys, indexes, RLS, ฟังก์ชัน workflow, Storage bucket
 docs/PRESENTATION.md          สรุปแนวคิดและเหตุผลการตัดสินใจ (สำหรับนำเสนอ)
 ```
 
 ## Roadmap (ขั้นต่อไป)
 
-- [x] เชื่อม Supabase Auth และโปรไฟล์
-- [ ] ย้ายทีม งาน รีวิว และแชทจาก `store.tsx` ไปเก็บบน Supabase (ทุก action ใน reducer มีคู่ของมันในตารางอยู่แล้ว)
+- [x] เชื่อม Supabase Auth โปรไฟล์ และทีม (พร้อมโค้ดเชิญ)
+- [ ] ย้ายโปรเจกต์ งาน รีวิว และแชทจาก `store.tsx` ไปเก็บบน Supabase (ทุก action ใน reducer มีคู่ของมันในตารางอยู่แล้ว)
 - [ ] Upload รูปโปรไฟล์ไปที่ Supabase Storage
 - [ ] Realtime: ให้บอร์ดอัปเดตเองเมื่อเพื่อนในทีมย้ายการ์ด
 - [ ] E2E test ด้วย Playwright (A สร้างทีม → เชิญ B → B สร้างงาน → คนนอกทีมเปิดดูไม่ได้)

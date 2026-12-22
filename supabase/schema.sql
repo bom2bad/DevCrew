@@ -37,6 +37,19 @@ create table team_members (
   unique (team_id, user_id)
 );
 
+-- 8 random characters (40 bits) without look-alikes such as O/0 and I/1. Bytes 6-8 of a UUID are not fully random, so skip them.
+create or replace function random_invite_code() returns text
+language sql volatile set search_path = public as $$
+  select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', (get_byte(b, i) & 31) + 1, 1), '')
+  from (select decode(replace(gen_random_uuid()::text, '-', ''), 'hex') as b offset 0) u, unnest(array[0, 1, 2, 3, 4, 5, 9, 10]) i;
+$$;
+
+-- One join code per team. In its own table because only owners and admins may see it.
+create table team_invites (
+  team_id uuid primary key references teams (id) on delete cascade,
+  code    text not null unique default random_invite_code()
+);
+
 create table projects (
   id          uuid primary key default gen_random_uuid(),
   team_id     uuid not null references teams (id) on delete cascade,
@@ -198,6 +211,41 @@ begin
     select p_team, uid, 'joined_team', name from teams where id = p_team;
 end $$;
 
+-- The only way to create a team, so every team has its owner and a join code.
+create or replace function create_team(p_name text, p_description text default '') returns uuid
+language plpgsql security definer set search_path = public as $$
+declare tid uuid;
+begin
+  insert into teams (name, description, owner_id) values (p_name, p_description, auth.uid()) returning id into tid;
+  insert into team_members (team_id, user_id, role) values (tid, auth.uid(), 'owner');
+  insert into team_invites (team_id) values (tid);
+  insert into activity_logs (team_id, actor_id, action, target) values (tid, auth.uid(), 'created_team', p_name);
+  return tid;
+end $$;
+
+-- Join with a code, always as a plain member.
+create or replace function join_team(p_code text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare tid uuid;
+begin
+  select team_id into tid from team_invites where code = upper(regexp_replace(p_code, '[^A-Za-z0-9]', '', 'g'));
+  if tid is null then raise exception 'invalid code'; end if;
+  insert into team_members (team_id, user_id, role) values (tid, auth.uid(), 'member');
+  insert into activity_logs (team_id, actor_id, action, target)
+    select tid, auth.uid(), 'joined_team', name from teams where id = tid;
+  return tid;
+end $$;
+
+-- Replace a leaked code; the old one stops working at once.
+create or replace function reset_invite_code(p_team uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if not is_manager(p_team) then raise exception 'only owners and admins can invite'; end if;
+  update team_invites set code = random_invite_code() where team_id = p_team returning code into c;
+  return c;
+end $$;
+
 -- ---------- Review workflow ----------
 -- Task status may only enter "review"/"done" (or leave "review") through these functions,
 -- so "submitted" can never be mistaken for "done". The guard trigger enforces it for direct updates.
@@ -289,6 +337,7 @@ end $$;
 alter table profiles      enable row level security;
 alter table teams         enable row level security;
 alter table team_members  enable row level security;
+alter table team_invites  enable row level security;
 alter table projects      enable row level security;
 alter table tasks         enable row level security;
 alter table comments      enable row level security;
@@ -302,7 +351,8 @@ alter table submission_files enable row level security;
 -- Signed-out visitors (anon) get nothing. Start from zero so project defaults don't matter.
 revoke all on all tables in schema public from anon, authenticated;
 grant select on all tables in schema public to authenticated;
-grant insert, update, delete on teams, team_members, projects, tasks to authenticated;
+grant update, delete on teams, team_members to authenticated; -- rows are added by create_team, join_team and invite_member
+grant insert, update, delete on projects, tasks to authenticated;
 grant insert on comments, activity_logs, direct_messages, submission_files to authenticated;
 grant update (username, avatar_url, color, title) on profiles to authenticated;
 grant update (read_at) on direct_messages to authenticated;
@@ -314,22 +364,21 @@ revoke execute on function handle_new_user() from authenticated; -- only the sig
 create policy "profiles read"   on profiles for select to authenticated using (id = auth.uid() or shares_team(id));
 create policy "profiles update" on profiles for update to authenticated using (id = auth.uid());
 
--- teams: members read; anyone creates (as owner); owner updates/deletes
+-- teams: members read; owner updates/deletes
 create policy "teams read"   on teams for select to authenticated using (is_member(id) or owner_id = auth.uid());
-create policy "teams insert" on teams for insert to authenticated with check (owner_id = auth.uid());
 create policy "teams update" on teams for update to authenticated using (owner_id = auth.uid());
 create policy "teams delete" on teams for delete to authenticated using (owner_id = auth.uid());
 
--- team_members: members see the roster; people join through invite_member(); the owner changes roles.
--- The owner row is added once by the creator and can't be handed out, changed or removed.
+-- team_members: members see the roster; people join through join_team() or invite_member(); the owner changes roles.
+-- The owner row can't be handed out, changed or removed.
 create policy "members read"   on team_members for select to authenticated using (is_member(team_id));
-create policy "members insert" on team_members for insert to authenticated
-  with check (user_id = auth.uid() and role = 'owner'
-              and exists (select 1 from teams where id = team_id and owner_id = auth.uid()));
 create policy "members update" on team_members for update to authenticated
   using (role <> 'owner' and exists (select 1 from teams where id = team_id and owner_id = auth.uid()));
 create policy "members delete" on team_members for delete to authenticated
   using (role <> 'owner' and (is_manager(team_id) or user_id = auth.uid()));
+
+-- team_invites: only owners and admins see the code
+create policy "invites read" on team_invites for select to authenticated using (is_manager(team_id));
 
 -- projects: members read; managers write
 create policy "projects read"  on projects for select to authenticated using (is_member(team_id));
