@@ -1,7 +1,7 @@
 "use client";
 
-import { LogOut, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { Camera, LogOut, RotateCcw, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 import { useSignOut } from "@/components/app-shell";
 import { useToast } from "@/components/providers";
 import { Avatar, Button, Field, inputClass, PageHeader } from "@/components/ui";
@@ -13,6 +13,24 @@ import { registerSchema } from "@/lib/validations";
 
 const COLORS = ["#86efac", "#c4b5fd", "#fdba74", "#7dd3fc", "#f9a8d4"];
 
+/**
+ * Crops a picture to a square and shrinks it to about 5 KB (128 px is sharp at the largest size shown).
+ * shortcut: kept in the profile row and loaded with it; move to a Storage bucket when teams get large or pictures get bigger.
+ */
+async function toAvatar(file: File) {
+  const image = await createImageBitmap(file);
+  const side = Math.min(image.width, image.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff"; // JPEG has no transparency
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 128, 128);
+  image.close();
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
 export default function SettingsPage() {
   const { me, dispatch, refresh } = useStore();
   const toast = useToast();
@@ -20,9 +38,18 @@ export default function SettingsPage() {
   const [username, setUsername] = useState(me?.username ?? "");
   const [title, setTitle] = useState(me?.title ?? "");
   const [color, setColor] = useState(me?.color ?? COLORS[0]);
+  const [photo, setPhoto] = useState(me?.avatar_url);
+  const picker = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
 
   if (!me) return null;
+
+  const pickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same file can be picked again
+    if (!file) return;
+    try { setPhoto(await toAvatar(file)); } catch { toast("เปิดรูปนี้ไม่ได้ ลองใช้ไฟล์ JPG หรือ PNG", true); }
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,10 +57,10 @@ export default function SettingsPage() {
     if (!r.success) return setError(r.error.issues[0].message);
     const position = title.trim().slice(0, 40);
     if (isOnServer(me.id)) {
-      const { error } = await supabase.from("profiles").update({ username: r.data, title: position || null, color }).eq("id", me.id);
+      const { error } = await supabase.from("profiles").update({ username: r.data, title: position || null, color, avatar_url: photo ?? null }).eq("id", me.id);
       if (error) return setError("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
     }
-    dispatch({ type: "updateProfile", username: r.data, title: position, color });
+    dispatch({ type: "updateProfile", username: r.data, title: position, color, avatar_url: photo });
     setError("");
     toast("บันทึกโปรไฟล์แล้ว");
   };
@@ -46,8 +73,19 @@ export default function SettingsPage() {
       <div className="grid max-w-3xl gap-6">
         <form onSubmit={save} noValidate className="rounded-2xl border border-line bg-panel p-6">
           <div className="mb-6 flex items-center gap-4">
-            <Avatar user={{ ...me, username: username || "?", color }} size={64} />
-            <div>
+            <Avatar user={{ ...me, username: username || "?", color, avatar_url: photo }} size={80} />
+            <div className="min-w-0">
+              <p className="font-semibold">รูปโปรไฟล์</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <input ref={picker} type="file" accept="image/*" aria-label="เลือกรูปโปรไฟล์" className="hidden" onChange={pickPhoto} />
+                <Button type="button" variant="ghost" size="sm" onClick={() => picker.current?.click()}><Camera className="size-4" />{photo ? "เปลี่ยนรูป" : "อัปโหลดรูป"}</Button>
+                {photo && <Button type="button" variant="danger" size="sm" onClick={() => setPhoto(undefined)}><Trash2 className="size-4" />ลบรูป</Button>}
+              </div>
+              <p className="mt-2 text-xs text-muted">กด “บันทึกการเปลี่ยนแปลง” เพื่อใช้รูปนี้</p>
+            </div>
+          </div>
+          {!photo && (
+            <div className="mb-6">
               <p className="font-semibold">สีโปรไฟล์</p>
               <div className="mt-2 flex gap-2" role="radiogroup" aria-label="สีโปรไฟล์">
                 {COLORS.map((c) => (
@@ -56,7 +94,7 @@ export default function SettingsPage() {
                 ))}
               </div>
             </div>
-          </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="ชื่อที่แสดง" error={error}>
               {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!error} className={inputClass} value={username} onChange={(e) => setUsername(e.target.value)} />}

@@ -94,8 +94,38 @@ function ProjectsView() {
       <PageHeader title="โปรเจกต์" sub="โปรเจกต์และทีมทั้งหมดที่คุณเป็นสมาชิก"
         action={<div className="flex flex-wrap gap-2">{joinButton}<Button onClick={() => open("create")}><Plus className="size-4" />สร้างทีม</Button></div>} />
 
-      {/* Projects take the main column; teams sit beside them on wide screens instead of leaving empty space */}
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 gap-5">
+        <Panel>
+          <PanelTitle icon={<Users />} right={`${teams.length} ทีม`}>ทีมของฉัน</PanelTitle>
+          {teams.length ? (
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {teams.map((t) => {
+                const members = db.team_members.filter((m) => m.team_id === t.id).map((m) => db.profiles.find((p) => p.id === m.user_id)!);
+                const count = db.projects.filter((p) => p.team_id === t.id).length;
+                return (
+                  <li key={t.id} className="min-w-0">
+                    <Link href={`/teams/${t.id}`} className="group flex items-center gap-4 rounded-xl border border-line px-4 py-3.5 transition hover:bg-panel-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold group-hover:text-brand-fg">{t.name}</p>
+                        <p className="truncate text-sm text-muted">{t.description || "ไม่มีคำอธิบาย"}</p>
+                        <p className="mt-1.5 flex items-center gap-2 text-xs text-muted">
+                          <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent-fg">{ROLE_LABEL[roleIn(t.id)!]}</span>
+                          {count} โปรเจกต์
+                        </p>
+                      </div>
+                      <AvatarStack users={members} />
+                      <ChevronRight className="size-4 text-muted transition group-hover:translate-x-0.5" aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <EmptyState icon={<Users className="size-6" />} title="ยังไม่มีทีม" text="สร้างทีมสำหรับโปรเจกต์ของคุณ แล้วเชิญเพื่อนร่วมทีมเข้ามาทำงานด้วยกัน"
+              action={<div className="flex flex-wrap justify-center gap-2">{joinButton}<Button onClick={() => open("create")}><Plus className="size-4" />สร้างทีม</Button></div>} />
+          )}
+        </Panel>
+
         <Panel>
           <PanelTitle icon={<Folder />} right={`${projects.length} โปรเจกต์`}>โปรเจกต์ของฉัน</PanelTitle>
           <div role="tablist" aria-label="สถานะโปรเจกต์" className="mb-5 flex w-fit rounded-xl border border-line bg-base p-1">
@@ -116,7 +146,7 @@ function ProjectsView() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={tab} role="tabpanel" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
               {shown.length ? (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {shown.map((p, i) => (
                     <motion.div key={p.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="flex [&>a]:w-full">
                       <ProjectCard project={p} />
@@ -130,36 +160,6 @@ function ProjectsView() {
               )}
             </motion.div>
           </AnimatePresence>
-        </Panel>
-
-        <Panel>
-          <PanelTitle icon={<Users />} right={`${teams.length} ทีม`}>ทีมของฉัน</PanelTitle>
-          {teams.length ? (
-            <ul className="flex flex-col">
-              {teams.map((t, i) => {
-                const members = db.team_members.filter((m) => m.team_id === t.id).map((m) => db.profiles.find((p) => p.id === m.user_id)!);
-                const count = db.projects.filter((p) => p.team_id === t.id).length;
-                return (
-                  <li key={t.id} className={i > 0 ? "border-t border-line" : ""}>
-                    <Link href={`/teams/${t.id}`} className="group flex items-center gap-4 rounded-xl px-2 py-3.5 transition hover:bg-panel-2">
-                      <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-2 font-semibold group-hover:text-brand-fg">
-                          <span className="truncate">{t.name}</span>
-                          <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent-fg">{ROLE_LABEL[roleIn(t.id)!]}</span>
-                        </p>
-                        <p className="truncate text-sm text-muted">{t.description || "ไม่มีคำอธิบาย"} · {count} โปรเจกต์</p>
-                      </div>
-                      <AvatarStack users={members} />
-                      <ChevronRight className="size-4 text-muted transition group-hover:translate-x-0.5" aria-hidden />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <EmptyState icon={<Users className="size-6" />} title="ยังไม่มีทีม" text="สร้างทีมสำหรับโปรเจกต์ของคุณ แล้วเชิญเพื่อนร่วมทีมเข้ามาทำงานด้วยกัน"
-              action={<div className="flex flex-wrap justify-center gap-2">{joinButton}<Button onClick={() => open("create")}><Plus className="size-4" />สร้างทีม</Button></div>} />
-          )}
         </Panel>
       </div>
 

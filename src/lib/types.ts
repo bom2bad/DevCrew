@@ -10,7 +10,8 @@ export interface Profile {
   id: string;
   username: string;
   email: string;
-  color: string; // avatar colour (stands in for avatar_url in the demo)
+  color: string; // avatar colour, used when there is no picture
+  avatar_url?: string; // profile picture: a small JPEG as a data: URL
   title?: string; // position / role in the crew, e.g. "Developer"
 }
 

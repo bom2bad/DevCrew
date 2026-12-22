@@ -14,7 +14,7 @@ const noon = (date: string) => new Date(date + "T12:00:00").toISOString();
  */
 export async function loadAccount(userId: string): Promise<DB> {
   const [profiles, teams, members, projects, tasks, comments, submissions, logs, messages, projectMessages, reads] = await Promise.all([
-    supabase.from("profiles").select("id, username, email, color, title").throwOnError(),
+    supabase.from("profiles").select("id, username, email, color, title, avatar_url").throwOnError(),
     supabase.from("teams").select("id, name, description, owner_id, created_at").order("created_at").throwOnError(),
     supabase.from("team_members").select("id, team_id, user_id, role").order("role").throwOnError(),
     supabase.from("projects").select("id, team_id, name, description, status, deadline").order("created_at").throwOnError(),
@@ -30,7 +30,12 @@ export async function loadAccount(userId: string): Promise<DB> {
   // The queries run side by side; skip a teammate who joined in between, the next load brings both rows.
   const known = new Set(profiles.data.map((p) => p.id));
   return {
-    profiles: profiles.data.map((p): Profile => ({ ...p, title: p.title ?? undefined })),
+    profiles: profiles.data.map((p): Profile => ({
+      ...p,
+      title: p.title ?? undefined,
+      // Teammates can call the API directly: a link to another site here would let them track who opens the page.
+      avatar_url: /^data:image\/jpeg;base64,[\w+/=]+$/.test(p.avatar_url ?? "") ? p.avatar_url : undefined,
+    })),
     teams: teams.data,
     team_members: members.data.filter((m) => known.has(m.user_id)),
     projects: projects.data.map((p): Project => ({ ...p, deadline: noon(p.deadline) })),

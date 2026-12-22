@@ -79,9 +79,9 @@ export function Avatar({ user, size = 28 }: { user?: Profile | null; size?: numb
       <span title="ยังไม่มอบหมาย" style={{ width: size, height: size }} className="inline-grid shrink-0 place-items-center rounded-full border border-dashed border-line text-xs text-muted">?</span>
     );
   return (
-    <span title={user.username} style={{ width: size, height: size, background: user.color, fontSize: size * 0.42 }}
+    <span title={user.username} style={{ width: size, height: size, background: user.avatar_url ? `url("${user.avatar_url}") center / cover` : user.color, fontSize: size * 0.42 }}
       className="inline-grid shrink-0 place-items-center rounded-full font-bold text-[#1b1530] ring-2 ring-panel">
-      {user.username.slice(0, 1).toUpperCase()}
+      {!user.avatar_url && user.username.slice(0, 1).toUpperCase()}
     </span>
   );
 }

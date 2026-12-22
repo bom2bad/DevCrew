@@ -24,7 +24,7 @@ export type Action =
   | { type: "logout" }
   | { type: "sessionEnded" }
   | { type: "reset" }
-  | { type: "updateProfile"; username: string; title: string; color: string }
+  | { type: "updateProfile"; username: string; title: string; color: string; avatar_url?: string }
   | { type: "createTeam"; name: string; description: string }
   | { type: "joinTeam"; code: string }
   | { type: "resetInviteCode"; teamId: string }
@@ -214,7 +214,7 @@ export function reducer(state: State, action: Action): State {
     case "updateProfile":
       return {
         ...state,
-        db: { ...db, profiles: db.profiles.map((p) => (p.id === me ? { ...p, username: action.username, title: action.title || undefined, color: action.color } : p)) },
+        db: { ...db, profiles: db.profiles.map((p) => (p.id === me ? { ...p, username: action.username, title: action.title || undefined, color: action.color, avatar_url: action.avatar_url } : p)) },
       };
 
     case "createTeam": {
