@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { moveBlockReason, reducer, type Action, type State } from "./rules.ts";
 import { createSeed } from "./seed.ts";
+import type { Account } from "./supabase.ts";
 import type { DB, Role } from "./types.ts";
 import { projectSchema, taskSchema } from "./validations.ts";
+
+const account = (rows: Partial<Account>): Account =>
+  ({ profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [], ...rows });
 
 /** One team, one project. Actions run as whoever is named first. */
 function setup(roles: Record<string, Role>) {
@@ -83,7 +87,7 @@ test("dates must be real YYYY-MM-DD dates", () => {
 test("an ended Supabase session signs out real accounts, not the demo user", () => {
   const db = setup({ own: "owner" }).as("own", { type: "sessionEnded" });
   const id = "11111111-1111-4111-8111-111111111111";
-  const real = reducer({ db, userId: null, hydrated: true }, { type: "signIn", userId: id, account: { profiles: [{ id, username: "Ann", email: "ann@example.com", color: "#86efac" }], teams: [], team_members: [] } });
+  const real = reducer({ db, userId: null, hydrated: true }, { type: "signIn", userId: id, account: account({ profiles: [{ id, username: "Ann", email: "ann@example.com", color: "#86efac" }] }) });
   assert.equal(real.userId, id);
   assert.equal(reducer(real, { type: "reset" }).db.profiles.filter((p) => p.id === id).length, 1);
   assert.equal(reducer(real, { type: "sessionEnded" }).userId, null);
@@ -124,17 +128,33 @@ test("demo data saved before invite codes gets the team to join, once", () => {
 
 test("a refresh replaces server teams, keeps local ones, and never signs anyone in", () => {
   const [ann, gone, fresh] = ["1", "2", "3"].map((n) => `${n.repeat(8)}-1111-4111-8111-111111111111`);
-  const account = (teamId: string) => ({
+  const server = (teamId: string) => account({
     profiles: [{ id: ann, username: "Ann", email: "ann@example.com", color: "#86efac" }],
     teams: [{ id: teamId, name: "Server", description: "", owner_id: ann, created_at: "" }],
     team_members: [{ id: teamId, team_id: teamId, user_id: ann, role: "owner" as const }],
   });
   const db = setup({ own: "owner" }).as("own", { type: "sessionEnded" });
-  const before = reducer({ db, userId: null, hydrated: true }, { type: "signIn", userId: ann, account: account(gone) });
-  const after = reducer(before, { type: "syncAccount", userId: ann, account: account(fresh) });
+  const before = reducer({ db, userId: null, hydrated: true }, { type: "signIn", userId: ann, account: server(gone) });
+  const after = reducer(before, { type: "syncAccount", userId: ann, account: server(fresh) });
   assert.deepEqual(after.db.teams.map((t) => t.id), ["t", fresh]);
   assert.deepEqual(after.db.team_members.map((m) => m.team_id), ["t", fresh]);
   assert.ok(after.db.profiles.some((p) => p.id === "own"));
   const signedOut = { ...before, userId: null };
-  assert.equal(reducer(signedOut, { type: "syncAccount", userId: ann, account: account(fresh) }), signedOut);
+  assert.equal(reducer(signedOut, { type: "syncAccount", userId: ann, account: server(fresh) }), signedOut);
+});
+
+test("server work replaces server work only, and leaves this browser on sign-out", () => {
+  const [ann, project, task] = ["1", "2", "3"].map((n) => `${n.repeat(8)}-1111-4111-8111-111111111111`);
+  const { add } = setup({ own: "owner" });
+  const db = add("doing");
+  const mine = db.tasks[0].id;
+  const row = { ...db.tasks[0], id: task, project_id: project };
+  const load = (state: State, tasks: DB["tasks"]) => reducer(state, { type: "syncAccount", userId: ann, account: account({ projects: [{ ...db.projects[0], id: project }], tasks }) });
+  const loaded = load({ db, userId: ann, hydrated: true }, [row]);
+  assert.deepEqual(loaded.db.tasks.map((t) => t.id), [mine, task]);
+  assert.deepEqual(load(loaded, [{ ...row, status: "todo" }]).db.tasks.map((t) => t.status), ["doing", "todo"]);
+  // Undoing a refused change passes the whole old db as the account: local rows must not double.
+  assert.deepEqual(reducer(loaded, { type: "syncAccount", userId: ann, account: loaded.db }).db.tasks.map((t) => t.id), [mine, task]);
+  const out = reducer(loaded, { type: "logout" }).db;
+  assert.deepEqual([out.tasks.map((t) => t.id), out.projects.map((p) => p.id)], [[mine], ["p"]]);
 });

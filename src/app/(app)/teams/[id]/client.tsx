@@ -18,7 +18,7 @@ import { fieldErrors, projectSchema } from "@/lib/validations";
 
 export default function TeamDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { db, me, roleIn, dispatch, refresh } = useStore();
+  const { db, me, roleIn, dispatch, act, refresh } = useStore();
   const toast = useToast();
   const [modal, setModal] = useState<"project" | "invite" | null>(null);
   const [form, setForm] = useState({ name: "", description: "", deadline: "" });
@@ -46,11 +46,14 @@ export default function TeamDetailPage() {
 
   const close = () => { setModal(null); setErrors({}); };
 
-  const createProject = (e: React.FormEvent) => {
+  const createProject = async (e: React.FormEvent) => {
     e.preventDefault();
     const r = projectSchema.safeParse(form);
     if (!r.success) return setErrors(fieldErrors(r.error));
-    dispatch({ type: "createProject", teamId: id, ...r.data });
+    setBusy(true);
+    const problem = await act({ type: "createProject", teamId: id, ...r.data });
+    setBusy(false);
+    if (problem) return toast(problem);
     toast(`สร้างโปรเจกต์ "${r.data.name}" แล้ว`);
     setForm({ name: "", description: "", deadline: "" });
     close();
@@ -199,7 +202,7 @@ export default function TeamDetailPage() {
           <Field label="กำหนดส่ง" error={errors.deadline}>
             {(fid, d) => <input id={fid} type="date" aria-describedby={d} aria-invalid={!!errors.deadline} className={inputClass} value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} />}
           </Field>
-          <Button type="submit" className="mt-2">สร้างโปรเจกต์</Button>
+          <Button type="submit" disabled={busy} className="mt-2">สร้างโปรเจกต์</Button>
         </form>
       </Modal>
 

@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Send, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { moveBlockReason, useStore } from "@/lib/store";
+import { moveBlockReason, useStore, type Action } from "@/lib/store";
 import { PRIORITY_LABEL, STATUS_LABEL, type Priority, type TaskStatus } from "@/lib/types";
 import { dueLabel, formatDate, timeAgo, toDateInput } from "@/lib/utils";
 import { commentSchema, dateSchema } from "@/lib/validations";
@@ -14,10 +14,11 @@ import { Avatar, Button, inputClass, StatusPill } from "./ui";
 const selectClass = "min-h-10 w-full cursor-pointer rounded-lg border border-line bg-panel-2 px-3 text-sm";
 
 export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose: () => void }) {
-  const { db, me, roleIn, dispatch } = useStore();
+  const { db, me, roleIn, act } = useStore();
   const toast = useToast();
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   // A half-written comment belongs to one task: clear it when another task opens.
   const [draftFor, setDraftFor] = useState(taskId);
   if (taskId && taskId !== draftFor) {
@@ -40,11 +41,21 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
     return () => window.removeEventListener("keydown", onKey);
   }, [taskId, onClose]);
 
-  const send = (e: React.FormEvent) => {
+  /** Saves a change and says so, or says why it was not saved. */
+  const save = async (action: Action, done?: string) => {
+    const problem = await act(action);
+    if (problem ?? done) toast((problem ?? done)!);
+    return !problem;
+  };
+
+  const send = async (e: React.FormEvent) => {
     e.preventDefault();
     const r = commentSchema.safeParse({ content: text });
     if (!r.success) return setError(r.error.issues[0].message);
-    dispatch({ type: "comment", taskId: taskId!, content: r.data.content });
+    setBusy(true);
+    const problem = await act({ type: "comment", taskId: taskId!, content: r.data.content });
+    setBusy(false);
+    if (problem) return setError(problem);
     setText("");
     setError("");
   };
@@ -76,7 +87,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
                 <dt className="text-muted">สถานะ</dt>
                 <dd>
                   <select aria-label="สถานะ" value={task.status} className={selectClass}
-                    onChange={(e) => { dispatch({ type: "moveTask", taskId: task.id, status: e.target.value as TaskStatus }); toast("อัปเดตสถานะแล้ว"); }}>
+                    onChange={(e) => save({ type: "moveTask", taskId: task.id, status: e.target.value as TaskStatus }, "อัปเดตสถานะแล้ว")}>
                     {/* "รอรีวิว" and "เสร็จสิ้น" are reached through submit / approve, so they can't be picked here */}
                     {(Object.entries(STATUS_LABEL) as [TaskStatus, string][]).map(([k, v]) => (
                       <option key={k} value={k} disabled={!!moveBlockReason(db, task, k, me?.id ?? null)}>{v}</option>
@@ -86,7 +97,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
                 <dt className="text-muted">ผู้รับผิดชอบ</dt>
                 <dd>
                   <select aria-label="ผู้รับผิดชอบ" value={task.assignee_id ?? ""} className={selectClass}
-                    onChange={(e) => dispatch({ type: "updateTask", taskId: task.id, patch: { assignee_id: e.target.value || null } })}>
+                    onChange={(e) => save({ type: "updateTask", taskId: task.id, patch: { assignee_id: e.target.value || null } })}>
                     <option value="">ยังไม่มอบหมาย</option>
                     {members.map((m) => <option key={m.id} value={m.id}>{m.username}</option>)}
                   </select>
@@ -94,14 +105,14 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
                 <dt className="text-muted">ความสำคัญ</dt>
                 <dd>
                   <select aria-label="ความสำคัญ" value={task.priority} className={selectClass}
-                    onChange={(e) => dispatch({ type: "updateTask", taskId: task.id, patch: { priority: e.target.value as Priority } })}>
+                    onChange={(e) => save({ type: "updateTask", taskId: task.id, patch: { priority: e.target.value as Priority } })}>
                     {Object.entries(PRIORITY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </dd>
                 <dt className="text-muted">กำหนดส่ง</dt>
                 <dd>
                   <input type="date" aria-label="กำหนดส่ง" value={toDateInput(task.due_date)} className={selectClass}
-                    onChange={(e) => dateSchema.safeParse(e.target.value).success && dispatch({ type: "updateTask", taskId: task.id, patch: { due_date: new Date(e.target.value + "T12:00:00").toISOString() } })} />
+                    onChange={(e) => dateSchema.safeParse(e.target.value).success && save({ type: "updateTask", taskId: task.id, patch: { due_date: new Date(e.target.value + "T12:00:00").toISOString() } })} />
                 </dd>
               </dl>
               <p className="mt-2 text-right text-xs text-muted">{formatDate(task.due_date)} · {task.status === "done" ? "เสร็จแล้ว" : dueLabel(task.due_date)}</p>
@@ -130,11 +141,11 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string | null; onClose
               <form onSubmit={send} className="flex gap-2">
                 <label htmlFor="cmt" className="sr-only">เขียนความคิดเห็น</label>
                 <input id="cmt" value={text} onChange={(e) => { setText(e.target.value); setError(""); }} placeholder="เขียนความคิดเห็น…" className={inputClass} aria-invalid={!!error} />
-                <Button type="submit" aria-label="ส่งความคิดเห็น" className="px-3"><Send className="size-4" /></Button>
+                <Button type="submit" disabled={busy} aria-label="ส่งความคิดเห็น" className="px-3"><Send className="size-4" /></Button>
               </form>
               {error && <p role="alert" className="mt-1.5 text-sm text-danger-fg">{error}</p>}
               {(role === "owner" || role === "admin") && (
-                <Button variant="danger" className="mt-3 w-full" onClick={() => { if (confirm(`ลบงาน "${task.title}"? กู้คืนไม่ได้`)) { dispatch({ type: "deleteTask", taskId: task.id }); toast("ลบงานแล้ว"); onClose(); } }}>
+                <Button variant="danger" className="mt-3 w-full" onClick={async () => { if (confirm(`ลบงาน "${task.title}"? กู้คืนไม่ได้`) && await save({ type: "deleteTask", taskId: task.id }, "ลบงานแล้ว")) onClose(); }}>
                   <Trash2 className="size-4" />ลบงาน
                 </Button>
               )}

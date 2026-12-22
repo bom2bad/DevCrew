@@ -1,18 +1,29 @@
 import { createClient, type AuthError } from "@supabase/supabase-js";
-import type { DB, Profile } from "./types";
+import type { DB, Profile, Project, Submission, Task } from "./types";
 
 // Both values are public by design: they ship to every browser, and the grants and RLS in
 // supabase/schema.sql decide what a user can reach. Never put a secret key (sb_secret_…) here.
 export const supabase = createClient("https://adokzqimxbyjbmtcypxf.supabase.co", "sb_publishable_1XCv3ARKS2dDno5ZalJOnw_NwBqHbvz");
 
-export type Account = Pick<DB, "profiles" | "teams" | "team_members">;
+export type Account = Omit<DB, "messages">;
 
-/** What this user may see: their own profile, their teams and teammates. RLS picks the rows. */
+/** A date without a time, read as noon here so it stays the same day in every time zone. */
+const noon = (date: string) => new Date(date + "T12:00:00").toISOString();
+
+/**
+ * Everything this user may see: their own profile, their teams and the work in them. RLS picks the rows.
+ * shortcut: Supabase returns at most 1,000 rows per table, so newest come first; load per project when a user has more.
+ */
 export async function loadAccount(userId: string): Promise<Account> {
-  const [profiles, teams, members] = await Promise.all([
+  const [profiles, teams, members, projects, tasks, comments, submissions, logs] = await Promise.all([
     supabase.from("profiles").select("id, username, email, color, title").throwOnError(),
     supabase.from("teams").select("id, name, description, owner_id, created_at").order("created_at").throwOnError(),
     supabase.from("team_members").select("id, team_id, user_id, role").order("role").throwOnError(),
+    supabase.from("projects").select("id, team_id, name, description, status, deadline").order("created_at").throwOnError(),
+    supabase.from("tasks").select("id, project_id, assignee_id, title, description, status, priority, due_date, created_at, completed_at").order("created_at", { ascending: false }).throwOnError(),
+    supabase.from("comments").select("id, task_id, user_id, content, created_at").order("created_at", { ascending: false }).throwOnError(),
+    supabase.from("submissions").select("id, task_id, submitter_id, version, note, links, status, created_at, reviewer_id, reviewed_at, feedback, submission_files(id, path, name, size, mime)").order("created_at", { ascending: false }).throwOnError(),
+    supabase.from("activity_logs").select("id, team_id, actor_id, action, target, meta, created_at").order("created_at", { ascending: false }).limit(200).throwOnError(),
   ]);
   if (!profiles.data.some((p) => p.id === userId)) throw new Error("profile not found");
   // The queries run side by side; skip a teammate who joined in between, the next load brings both rows.
@@ -21,6 +32,15 @@ export async function loadAccount(userId: string): Promise<Account> {
     profiles: profiles.data.map((p): Profile => ({ ...p, title: p.title ?? undefined })),
     teams: teams.data,
     team_members: members.data.filter((m) => known.has(m.user_id)),
+    projects: projects.data.map((p): Project => ({ ...p, deadline: noon(p.deadline) })),
+    tasks: tasks.data.reverse().map((t): Task => ({ ...t, due_date: noon(t.due_date) })),
+    comments: comments.data.reverse(),
+    submissions: submissions.data.map(({ submission_files, ...s }): Submission => ({
+      ...s,
+      links: s.links.filter((l: string) => /^https?:\/\//i.test(l)), // teammates can call the API directly: never show a javascript: link
+      files: submission_files.map(({ mime, ...f }) => ({ ...f, type: mime, stored: true })),
+    })),
+    activity_logs: logs.data,
   };
 }
 

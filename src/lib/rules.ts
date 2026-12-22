@@ -135,10 +135,31 @@ function log(db: DB, teamId: string, actor: string, action: ActivityAction, targ
   };
 }
 
-function teamOfTask(db: DB, taskId: string) {
+export function teamOfTask(db: DB, taskId: string) {
   const task = db.tasks.find((t) => t.id === taskId);
   const project = task && db.projects.find((p) => p.id === task.project_id);
   return { task, teamId: project?.team_id };
+}
+
+const NO_ROWS: Account = { profiles: [], teams: [], team_members: [], projects: [], tasks: [], comments: [], submissions: [], activity_logs: [] };
+
+/** Replaces everything that came from Supabase with these rows, and keeps what belongs to this browser. */
+function withServerRows(db: DB, account: Account): DB {
+  const merge = <T,>(mine: T[], fresh: T[], id: (row: T) => string) =>
+    [...mine.filter((r) => !isOnServer(id(r))), ...fresh.filter((r) => isOnServer(id(r)))];
+  const known = new Set(account.profiles.map((p) => p.id));
+  return {
+    ...db,
+    // Keep profiles of people who left: their old comments still show a name.
+    profiles: [...db.profiles.filter((p) => !known.has(p.id)), ...account.profiles],
+    teams: merge(db.teams, account.teams, (t) => t.id),
+    team_members: merge(db.team_members, account.team_members, (m) => m.team_id),
+    projects: merge(db.projects, account.projects, (p) => p.id),
+    tasks: merge(db.tasks, account.tasks, (t) => t.id),
+    comments: merge(db.comments, account.comments, (c) => c.task_id),
+    submissions: merge(db.submissions, account.submissions, (s) => s.task_id),
+    activity_logs: merge(db.activity_logs, account.activity_logs, (a) => a.team_id).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
+  };
 }
 
 export function reducer(state: State, action: Action): State {
@@ -153,9 +174,9 @@ export function reducer(state: State, action: Action): State {
     case "login":
       return { ...state, userId: action.userId };
     case "logout":
-      return { ...state, userId: null };
+      return { ...state, userId: null, db: withServerRows(db, NO_ROWS) };
     case "sessionEnded":
-      return isOnServer(me) ? { ...state, userId: null } : state;
+      return isOnServer(me) ? { ...state, userId: null, db: withServerRows(db, NO_ROWS) } : state;
     case "reset": {
       const seed = withInviteCodes(createSeed());
       if (!isOnServer(me)) return { db: seed, userId: DEMO_USER_ID, hydrated: true };
@@ -165,19 +186,7 @@ export function reducer(state: State, action: Action): State {
     case "syncAccount": {
       // A background refresh that finishes after signing out must not sign the user back in.
       if (action.type === "syncAccount" && action.userId !== me) return state;
-      const { profiles, teams, team_members } = action.account;
-      const fresh = new Set(profiles.map((p) => p.id));
-      return {
-        ...state,
-        userId: action.userId,
-        db: {
-          ...db,
-          // Keep profiles of people who left: their old comments still show a name.
-          profiles: [...db.profiles.filter((p) => !fresh.has(p.id)), ...profiles],
-          teams: [...db.teams.filter((t) => !isOnServer(t.id)), ...teams],
-          team_members: [...db.team_members.filter((m) => !isOnServer(m.team_id)), ...team_members],
-        },
-      };
+      return { ...state, userId: action.userId, db: withServerRows(db, action.account) };
     }
   }
 

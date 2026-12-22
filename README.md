@@ -47,7 +47,7 @@
 | Drag & drop | @dnd-kit/core |
 | Validation | Zod (มี schema ชุดเดียวใช้ร่วมกันได้ทั้ง client และ server) |
 | Icons | lucide-react |
-| Auth, โปรไฟล์ และทีม | Supabase (PostgreSQL + Row Level Security, `supabase/schema.sql`) ส่วนโปรเจกต์ งาน และแชทยังเก็บในเบราว์เซอร์ |
+| Backend | Supabase: Auth, PostgreSQL + Row Level Security (`supabase/schema.sql`) และ Storage สำหรับไฟล์งาน ส่วนแชทและบัญชีเดโมยังเก็บในเบราว์เซอร์ |
 
 ## การรันบนเครื่อง
 
@@ -81,7 +81,8 @@ src/
     ├── types.ts              Type ที่ตรงกับตารางในฐานข้อมูล
     ├── rules.ts              Reducer + ตรวจสิทธิ์ + activity log (มี test ใน rules.test.ts)
     ├── store.tsx             ต่อ reducer เข้ากับ React และ localStorage
-    ├── supabase.ts           ตัวเชื่อม Supabase, โหลดบัญชีและทีม, ข้อความ error
+    ├── supabase.ts           ตัวเชื่อม Supabase, โหลดบัญชี ทีม และงาน, ข้อความ error
+    ├── remote.ts             บันทึกโปรเจกต์ งาน ความคิดเห็น รีวิว และไฟล์ลง Supabase
     ├── validations.ts        Zod schemas
     ├── file-store.ts         เก็บไฟล์ที่ส่งไว้ใน IndexedDB (แทน Supabase Storage ในเดโม)
     ├── seed.ts               ข้อมูลตัวอย่าง (วันที่คำนวณจากวันปัจจุบัน)
@@ -93,7 +94,8 @@ docs/PRESENTATION.md          สรุปแนวคิดและเหต�
 ## Roadmap (ขั้นต่อไป)
 
 - [x] เชื่อม Supabase Auth โปรไฟล์ และทีม (พร้อมโค้ดเชิญ)
-- [ ] ย้ายโปรเจกต์ งาน รีวิว และแชทจาก `store.tsx` ไปเก็บบน Supabase (ทุก action ใน reducer มีคู่ของมันในตารางอยู่แล้ว)
+- [x] ย้ายโปรเจกต์ งาน ความคิดเห็น รีวิว และไฟล์ไปเก็บบน Supabase
+- [ ] ย้ายแชทไปเก็บบน Supabase
 - [ ] Upload รูปโปรไฟล์ไปที่ Supabase Storage
 - [ ] Realtime: ให้บอร์ดอัปเดตเองเมื่อเพื่อนในทีมย้ายการ์ด
 - [ ] E2E test ด้วย Playwright (A สร้างทีม → เชิญ B → B สร้างงาน → คนนอกทีมเปิดดูไม่ได้)

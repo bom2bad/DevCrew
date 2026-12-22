@@ -20,22 +20,26 @@ export function AddTaskModal({ open, onClose, status = "todo", projectId }: { op
 }
 
 function TaskForm({ onClose, status, projectId }: { onClose: () => void; status: TaskStatus; projectId?: string }) {
-  const { db, myTeamIds, dispatch } = useStore();
+  const { db, myTeamIds, act } = useStore();
   const toast = useToast();
   const projects = db.projects.filter((p) => myTeamIds.includes(p.team_id));
   const blank = () => ({ project: projectId ?? projects[0]?.id ?? "", title: "", description: "", priority: "medium" as Priority, due_date: toDateInput(new Date(Date.now() + 3 * 86_400_000).toISOString()), assignee_id: null as string | null });
   const [form, setForm] = useState(blank);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
 
   const project = db.projects.find((p) => p.id === form.project);
   const members = project ? db.team_members.filter((m) => m.team_id === project.team_id).map((m) => db.profiles.find((p) => p.id === m.user_id)!) : [];
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.project) return setErrors({ project: "เลือกโปรเจกต์ก่อน" });
     const r = taskSchema.safeParse(form);
     if (!r.success) return setErrors(fieldErrors(r.error));
-    dispatch({ type: "createTask", projectId: form.project, status, ...r.data });
+    setBusy(true);
+    const problem = await act({ type: "createTask", projectId: form.project, status, ...r.data });
+    setBusy(false);
+    if (problem) return toast(problem);
     toast(`เพิ่มงาน "${r.data.title}" แล้ว`);
     onClose();
   };
@@ -77,7 +81,7 @@ function TaskForm({ onClose, status, projectId }: { onClose: () => void; status:
             {(id, d) => <input id={id} type="date" aria-describedby={d} aria-invalid={!!errors.due_date} className={inputClass} value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} />}
           </Field>
         </div>
-        <Button type="submit" className="mt-2">เพิ่มงาน</Button>
+        <Button type="submit" disabled={busy} className="mt-2">เพิ่มงาน</Button>
     </form>
   );
 }

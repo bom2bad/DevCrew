@@ -425,3 +425,7 @@ create policy "submission files read" on storage.objects for select to authentic
   using (bucket_id = 'submissions' and is_member(((storage.foldername(name))[1])::uuid));
 create policy "submission files upload" on storage.objects for insert to authenticated
   with check (bucket_id = 'submissions' and is_member(((storage.foldername(name))[1])::uuid));
+-- Files can only be removed once their submission is gone (withdrawn, or its task or project was deleted).
+create policy "submission files delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'submissions' and is_member(((storage.foldername(name))[1])::uuid)
+    and not exists (select 1 from submissions s where s.id::text = (storage.foldername(name))[2]));

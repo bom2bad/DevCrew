@@ -1,13 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from "react";
 import { keepOnlyFiles } from "./file-store";
+import { isRemote, runRemote, taskError } from "./remote";
 import { canReview, isOnServer, latestSubmission, reducer, roleIn, type Action, type State } from "./rules";
 import { createSeed } from "./seed";
 import { loadAccount, supabase } from "./supabase";
 import type { DB, Role, Submission } from "./types";
 
-export { canReview, canSubmit, isOnServer, latestSubmission, moveBlockReason, sharesTeam, teamByCode } from "./rules";
+export { canReview, canSubmit, isOnServer, latestSubmission, moveBlockReason, sharesTeam, teamByCode, type Action } from "./rules";
 export { DEMO_JOIN_CODE, DEMO_USER_ID } from "./seed";
 
 const STORAGE_KEY = "devcrew:v5"; // bumped when the seed data shape changes
@@ -17,7 +18,12 @@ interface Store {
   me: DB["profiles"][number] | null;
   hydrated: boolean;
   dispatch: React.Dispatch<Action>;
-  /** Loads teams and teammates from Supabase again. Does nothing for the demo user; keeps the saved copy when offline. */
+  /**
+   * Like dispatch, but work on the server is saved there first. Resolves to null when saved, or to a message for the user.
+   * Demo data changes at once, exactly like dispatch.
+   */
+  act: (action: Action) => Promise<string | null>;
+  /** Loads the account's teams and work from Supabase again. Does nothing for the demo user; keeps the saved copy when offline. */
   refresh: () => Promise<void>;
   /** Teams the signed-in user belongs to — the same filter RLS applies server-side. */
   myTeamIds: string[];
@@ -81,12 +87,39 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
   }, [state, onSaveError]);
 
   const { userId } = state;
+  const latest = useRef(state);
+  useEffect(() => { latest.current = state; });
+  const turn = useRef(0); // a load that was overtaken by a newer load or change is out of date: ignore it
+
   const refresh = useCallback(async () => {
     if (!userId || !isOnServer(userId)) return;
-    try { dispatch({ type: "syncAccount", userId, account: await loadAccount(userId) }); } catch { /* offline: keep the saved copy */ }
+    const mine = ++turn.current;
+    try {
+      const account = await loadAccount(userId);
+      if (mine === turn.current) dispatch({ type: "syncAccount", userId, account });
+    } catch { /* offline: keep the saved copy */ }
   }, [userId]);
 
-  // Coming back to the tab shows teammates who joined in the meantime.
+  const act = useCallback(async (action: Action) => {
+    if (!isRemote(action) || !userId) { dispatch(action); return null; }
+    turn.current++;
+    const { db } = latest.current;
+    // Moving a card or changing a field shows at once, and is put back if the server refuses.
+    const instant = action.type === "moveTask" || action.type === "updateTask";
+    if (instant) dispatch(action);
+    let problem: string | null = null;
+    try {
+      await runRemote(db, userId, action);
+    } catch (error) {
+      problem = taskError(error);
+      if (instant) dispatch({ type: "syncAccount", userId, account: db });
+    }
+    const loaded = refresh();
+    if (!problem) await loaded; // offline, loading retries for several seconds: tell the user first
+    return problem;
+  }, [userId, refresh]);
+
+  // Coming back to the tab shows what teammates did in the meantime.
   useEffect(() => {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
@@ -105,7 +138,7 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
   const role = useCallback((teamId: string) => roleIn(state.db, teamId, state.userId), [state.db, state.userId]);
 
   return (
-    <StoreContext.Provider value={{ db: state.db, me, hydrated: state.hydrated, dispatch, refresh, myTeamIds, roleIn: role, unreadCount, reviewQueue }}>
+    <StoreContext.Provider value={{ db: state.db, me, hydrated: state.hydrated, dispatch, act, refresh, myTeamIds, roleIn: role, unreadCount, reviewQueue }}>
       {children}
     </StoreContext.Provider>
   );

@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { deleteFiles, formatBytes, getFile, makeThumbnail, saveFile } from "@/lib/file-store";
+import { downloadFile } from "@/lib/remote";
 import { canReview, canSubmit, latestSubmission, useStore } from "@/lib/store";
 import { REVIEW_LABEL, type Attachment, type ReviewStatus, type Submission, type Task } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
@@ -66,8 +67,8 @@ function Attachments({ sub }: { sub: Submission }) {
       else toast("ไฟล์ตัวอย่างในเดโม ไม่มีไฟล์จริงให้เปิด");
       return;
     }
-    const blob = await getFile(f.id);
-    if (!blob) return toast("ไม่พบไฟล์นี้ในเบราว์เซอร์เครื่องนี้");
+    const blob = f.path ? await downloadFile(f.path) : await getFile(f.id);
+    if (!blob) return toast(f.path ? "เปิดไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง" : "ไม่พบไฟล์นี้ในเบราว์เซอร์เครื่องนี้");
     const url = URL.createObjectURL(blob);
     if (f.type.startsWith("image/")) setViewing({ name: f.name, src: url });
     else {
@@ -153,7 +154,7 @@ function SubmissionCard({ sub, compact }: { sub: Submission; compact?: boolean }
 type Pending = { id: string; file: File; preview?: string };
 
 function SubmitForm({ task, version, onDone }: { task: Task; version: number; onDone: () => void }) {
-  const { dispatch } = useStore();
+  const { act } = useStore();
   const toast = useToast();
   const [note, setNote] = useState("");
   const [links, setLinks] = useState<string[]>([]);
@@ -209,9 +210,10 @@ function SubmitForm({ task, version, onDone }: { task: Task; version: number; on
       return setErrors({ files: "บันทึกไฟล์ไม่สำเร็จ พื้นที่ในเบราว์เซอร์อาจเต็ม" });
     }
     const attachments: Attachment[] = files.map((f) => ({ id: f.id, name: f.file.name, size: f.file.size, type: f.file.type || "application/octet-stream", preview: f.preview, stored: true }));
-    dispatch({ type: "submitWork", taskId: task.id, note: r.data.note, links: r.data.links, files: attachments });
-    toast(`ส่งงานครั้งที่ ${version} ให้รีวิวแล้ว`);
+    const problem = await act({ type: "submitWork", taskId: task.id, note: r.data.note, links: r.data.links, files: attachments });
     setBusy(false);
+    if (problem) return setErrors({ attachments: problem });
+    toast(`ส่งงานครั้งที่ ${version} ให้รีวิวแล้ว`);
     onDone();
   };
 
@@ -310,20 +312,27 @@ function ApprovedBurst() {
 }
 
 function ReviewActions({ sub, onApprove }: { sub: Submission; onApprove: () => void }) {
-  const { me, dispatch } = useStore();
+  const { me, act } = useStore();
   const toast = useToast();
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const started = useRef(false); // ask once: a refused request must not repeat forever
 
   // Opening a submission moves it from "ส่งแล้ว" to "กำลังรีวิว", so the sender knows someone is on it.
   // Your own work stays "ส่งแล้ว", so you can still withdraw it.
   useEffect(() => {
-    if (sub.status === "submitted" && sub.submitter_id !== me?.id) dispatch({ type: "startReview", submissionId: sub.id });
-  }, [sub.id, sub.status, sub.submitter_id, me?.id, dispatch]);
+    if (sub.status !== "submitted" || sub.submitter_id === me?.id || started.current) return;
+    started.current = true;
+    act({ type: "startReview", submissionId: sub.id });
+  }, [sub.id, sub.status, sub.submitter_id, me?.id, act]);
 
-  const decide = (decision: "approve" | "revise") => {
+  const decide = async (decision: "approve" | "revise") => {
     if (decision === "revise" && feedback.trim().length < 5) return setError("บอกสิ่งที่ต้องแก้อย่างน้อย 5 ตัวอักษร เพื่อให้สมาชิกแก้ได้ตรงจุด");
-    dispatch({ type: "reviewSubmission", submissionId: sub.id, decision, feedback });
+    setBusy(true);
+    const problem = await act({ type: "reviewSubmission", submissionId: sub.id, decision, feedback });
+    setBusy(false);
+    if (problem) return setError(problem);
     if (decision === "approve") onApprove();
     toast(decision === "approve" ? "อนุมัติงานแล้ว งานย้ายไป “เสร็จสิ้น”" : "ส่งกลับให้แก้ไขแล้ว");
   };
@@ -337,8 +346,8 @@ function ReviewActions({ sub, onApprove }: { sub: Submission; onApprove: () => v
         className="mt-2 w-full resize-y rounded-xl border border-line bg-base px-3.5 py-2.5 text-sm outline-none transition focus:border-brand/60" />
       {error && <p role="alert" className="mt-1 text-xs text-danger-fg">{error}</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button variant="danger" onClick={() => decide("revise")}><RotateCcw className="size-4" />ขอให้แก้ไข</Button>
-        <Button onClick={() => decide("approve")}><CircleCheckBig className="size-4" />อนุมัติ</Button>
+        <Button variant="danger" disabled={busy} onClick={() => decide("revise")}><RotateCcw className="size-4" />ขอให้แก้ไข</Button>
+        <Button disabled={busy} onClick={() => decide("approve")}><CircleCheckBig className="size-4" />อนุมัติ</Button>
       </div>
     </div>
   );
@@ -347,7 +356,7 @@ function ReviewActions({ sub, onApprove }: { sub: Submission; onApprove: () => v
 /* ---------- The whole section inside the task drawer ---------- */
 
 export function ReviewSection({ task }: { task: Task }) {
-  const { db, me, dispatch } = useStore();
+  const { db, me, act } = useStore();
   const toast = useToast();
   const [composing, setComposing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -388,9 +397,9 @@ export function ReviewSection({ task }: { task: Task }) {
                 : <>รอ {reviewers.join(" หรือ ") || "หัวหน้าทีม"} รีวิว</>}
           </p>
           <SubmissionCard sub={latest} />
-          {mayReview && <ReviewActions sub={latest} onApprove={() => setJustApproved(true)} />}
+          {mayReview && <ReviewActions key={latest.id} sub={latest} onApprove={() => setJustApproved(true)} />}
           {latest.submitter_id === me?.id && latest.status === "submitted" && (
-            <Button variant="ghost" size="sm" className="mt-3" onClick={() => { dispatch({ type: "withdrawSubmission", submissionId: latest.id }); deleteFiles(latest.files.filter((f) => f.stored).map((f) => f.id)).catch(() => {}); toast("ยกเลิกการส่งแล้ว งานกลับไป “กำลังดำเนินการ”"); }}>
+            <Button variant="ghost" size="sm" className="mt-3" onClick={async () => { const problem = await act({ type: "withdrawSubmission", submissionId: latest.id }); if (problem) return toast(problem); deleteFiles(latest.files.filter((f) => f.stored).map((f) => f.id)).catch(() => {}); toast("ยกเลิกการส่งแล้ว งานกลับไป “กำลังดำเนินการ”"); }}>
               <Undo2 className="size-4" />ยกเลิกการส่ง
             </Button>
           )}

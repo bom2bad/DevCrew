@@ -47,13 +47,12 @@ function CardBody({ task, dragging }: { task: Task; dragging?: boolean }) {
  * review workflow, so instead of moving the card we open it where the user can submit or review.
  */
 function useMove(onOpen: (id: string) => void) {
-  const { db, me, dispatch } = useStore();
+  const { db, me, act } = useStore();
   const toast = useToast();
   return (task: Task, to: TaskStatus) => {
     const reason = moveBlockReason(db, task, to, me?.id ?? null);
     if (!reason) {
-      dispatch({ type: "moveTask", taskId: task.id, status: to });
-      toast(`ย้ายไป "${STATUS_LABEL[to]}" แล้ว`);
+      act({ type: "moveTask", taskId: task.id, status: to }).then((problem) => toast(problem ?? `ย้ายไป "${STATUS_LABEL[to]}" แล้ว`));
       return;
     }
     toast(reason);

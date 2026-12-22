@@ -18,7 +18,7 @@ function ProjectBoard() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
   const router = useRouter();
-  const { db, me, roleIn, dispatch } = useStore();
+  const { db, me, roleIn, act } = useStore();
   const toast = useToast();
   const [query, setQuery] = useState("");
   const [mine, setMine] = useState(false);
@@ -89,8 +89,7 @@ function ProjectBoard() {
         consequences={[`งานทั้งหมด ${all.length} งานในโปรเจกต์นี้`, "ความคิดเห็นทั้งหมดในงานเหล่านั้น"]}
         onConfirm={() => {
           router.replace(`/teams/${team.id}`);
-          dispatch({ type: "deleteProject", projectId: project.id });
-          toast(`ลบโปรเจกต์ “${project.name}” แล้ว`);
+          act({ type: "deleteProject", projectId: project.id }).then((problem) => toast(problem ?? `ลบโปรเจกต์ “${project.name}” แล้ว`));
         }} />
       <AddTaskModal open={adding !== null} status={adding ?? "todo"} projectId={id} onClose={() => setAdding(null)} />
     </>

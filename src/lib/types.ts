@@ -84,6 +84,7 @@ export interface Attachment {
   size: number; // bytes
   type: string; // MIME type
   preview?: string; // small image thumbnail (data URL) so the list can show it without loading the file
+  path?: string; // where the file is in Supabase Storage; without it the file is in this browser
   stored: boolean; // false = example file in the demo seed, no bytes to open
 }
 
