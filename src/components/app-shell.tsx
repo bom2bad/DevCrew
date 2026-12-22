@@ -35,10 +35,17 @@ function Badge({ n, label, className }: { n: number; label: string; className?: 
 
 export { Logo };
 
+export function useSignOut() {
+  const { dispatch } = useStore();
+  const router = useRouter();
+  return () => { supabase.auth.signOut({ scope: "local" }); dispatch({ type: "logout" }); router.push("/"); };
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { db, me, hydrated, dispatch, unreadCount, reviewQueue } = useStore();
+  const { db, me, hydrated, unreadCount, reviewQueue } = useStore();
   const pathname = usePathname();
   const router = useRouter();
+  const signOut = useSignOut();
 
   // Protected routes: send signed-out visitors to /login.
   useEffect(() => {
@@ -91,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="block truncate text-xs text-muted">{me.title ?? "สมาชิก"}{teamName && ` · ${teamName}`}</span>
               </span>
             </Link>
-            <button onClick={() => { supabase.auth.signOut({ scope: "local" }); dispatch({ type: "logout" }); router.push("/"); }} aria-label="ออกจากระบบ"
+            <button onClick={signOut} aria-label="ออกจากระบบ"
               className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-panel-2 hover:text-danger-fg">
               <LogOut className="size-4" />
             </button>

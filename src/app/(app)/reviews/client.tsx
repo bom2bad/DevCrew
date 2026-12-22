@@ -122,7 +122,7 @@ function Reviews() {
   return (
     <>
       <PageHeader title="รีวิวงาน" sub="งานที่สมาชิกส่งมาให้รีวิว และสถานะงานที่คุณส่งไป" />
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <Panel>
         <div role="tablist" aria-label="รายการรีวิวงาน" className="mb-4 grid grid-cols-2 rounded-xl border border-line bg-base p-1 sm:flex sm:w-fit">
           {tabs.map((t) => {

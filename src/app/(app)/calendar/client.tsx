@@ -27,7 +27,7 @@ export default function CalendarPage() {
   return (
     <>
       <PageHeader title="ปฏิทิน" sub="กำหนดส่งงานและโปรเจกต์ของทุกทีมในที่เดียว" />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Panel>
           <PanelTitle icon={<CalendarDays />}>ปฏิทินกำหนดส่ง</PanelTitle>
           <MonthCalendar items={items} selected={selected} onSelect={setSelected} size="lg" />

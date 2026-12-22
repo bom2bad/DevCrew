@@ -89,7 +89,15 @@ export function Avatar({ user, size = 28 }: { user?: Profile | null; size?: numb
 export function AvatarStack({ users, max = 3, size = 26 }: { users: Profile[]; max?: number; size?: number }) {
   return (
     <div className="flex -space-x-1.5">
-      {users.slice(0, max).map((u) => <Avatar key={u.id} user={u} size={size} />)}
+      {users.slice(0, max).map((u) => (
+        // Only the inner circle moves, so the hover area stays still and does not flicker.
+        <span key={u.id} className="group/avatar relative hover:z-10">
+          <span className="pointer-events-none block transition duration-200 ease-[var(--ease-out-soft)] group-hover/avatar:-translate-y-1 group-hover/avatar:scale-110">
+            <Avatar user={u} size={size} />
+          </span>
+          <span aria-hidden className="pointer-events-none absolute right-0 top-full mt-1 max-w-32 truncate rounded-md border border-line bg-panel px-2 py-0.5 text-xs text-text opacity-0 shadow-lg transition group-hover/avatar:opacity-100">{u.username}</span>
+        </span>
+      ))}
       {users.length > max && (
         <span style={{ width: size, height: size }} className="inline-grid place-items-center rounded-full bg-panel-2 text-xs text-muted ring-2 ring-panel">+{users.length - max}</span>
       )}

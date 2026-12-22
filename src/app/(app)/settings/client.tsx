@@ -1,7 +1,8 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { LogOut, RotateCcw } from "lucide-react";
 import { useState } from "react";
+import { useSignOut } from "@/components/app-shell";
 import { useToast } from "@/components/providers";
 import { Avatar, Button, Field, inputClass, PageHeader } from "@/components/ui";
 import { isOnServer, useStore } from "@/lib/store";
@@ -15,6 +16,7 @@ const COLORS = ["#86efac", "#c4b5fd", "#fdba74", "#7dd3fc", "#f9a8d4"];
 export default function SettingsPage() {
   const { me, dispatch, refresh } = useStore();
   const toast = useToast();
+  const signOut = useSignOut();
   const [username, setUsername] = useState(me?.username ?? "");
   const [title, setTitle] = useState(me?.title ?? "");
   const [color, setColor] = useState(me?.color ?? COLORS[0]);
@@ -38,7 +40,9 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="ตั้งค่าบัญชี" sub="ข้อมูลที่สมาชิกในทีมจะเห็น" />
+      <PageHeader title="ตั้งค่าบัญชี" sub="ข้อมูลที่สมาชิกในทีมจะเห็น"
+        // Wide screens already have this button in the sidebar.
+        action={<Button variant="danger" className="lg:hidden" onClick={signOut}><LogOut className="size-4" />ออกจากระบบ</Button>} />
       <div className="grid max-w-3xl gap-6">
         <form onSubmit={save} noValidate className="rounded-2xl border border-line bg-panel p-6">
           <div className="mb-6 flex items-center gap-4">

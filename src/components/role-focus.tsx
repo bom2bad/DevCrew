@@ -60,7 +60,7 @@ export function RoleFocus({ onOpen }: { onOpen: (taskId: string) => void }) {
   return (
     <section aria-labelledby="focus-h">
       <h2 id="focus-h" className="sr-only">สิ่งที่ต้องทำของฉัน</h2>
-      <div className={cn("grid gap-5", leader && "lg:grid-cols-2")}>
+      <div className={cn("grid grid-cols-1 gap-5", leader && "lg:grid-cols-2")}>
         {leader && (
           <div className="rounded-2xl border border-warn/25 bg-panel p-5">
             <div className="mb-4 flex items-start gap-3">

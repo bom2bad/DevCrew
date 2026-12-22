@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   CircleCheckBig, ClipboardCheck, Download, FileArchive, FileImage, FileText, History, Link2, Paperclip, RotateCcw, SendHorizontal, Undo2, Upload, X,
 } from "lucide-react";
@@ -283,7 +283,33 @@ function SubmitForm({ task, version, onDone }: { task: Task; version: number; on
 
 /* ---------- Reviewer actions ---------- */
 
-function ReviewActions({ sub }: { sub: Submission }) {
+const CONFETTI = ["var(--brand)", "var(--accent)", "var(--warn)", "var(--pink)", "var(--info)"];
+
+/** Shown where the approve button was: a check that draws itself, with one burst of confetti. */
+function ApprovedBurst() {
+  const reduced = useReducedMotion();
+  return (
+    <div className="relative mt-4 grid place-items-center py-6" aria-hidden>
+      {!reduced && Array.from({ length: 20 }, (_, i) => {
+        const angle = (i / 20) * Math.PI * 2;
+        const distance = 60 + (i % 3) * 25;
+        return (
+          <motion.span key={i} className="absolute h-2.5 w-1.5 rounded-[1px]" style={{ background: CONFETTI[i % CONFETTI.length] }}
+            initial={{ x: 0, y: 0, opacity: 1 }}
+            animate={{ x: Math.cos(angle) * distance, y: Math.sin(angle) * distance * 0.7 + 20, rotate: i * 47, opacity: 0 }}
+            transition={{ duration: 1.1, ease: "easeOut", opacity: { delay: 0.6, duration: 0.5 } }} />
+        );
+      })}
+      <motion.svg viewBox="0 0 48 48" className="size-14 text-brand-fg" fill="none" stroke="currentColor" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"
+        initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+        <circle cx="24" cy="24" r="21" className="fill-brand/15" />
+        <motion.path d="M15 25l6.5 6.5L34 18" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.15, duration: 0.35, ease: "easeOut" }} />
+      </motion.svg>
+    </div>
+  );
+}
+
+function ReviewActions({ sub, onApprove }: { sub: Submission; onApprove: () => void }) {
   const { me, dispatch } = useStore();
   const toast = useToast();
   const [feedback, setFeedback] = useState("");
@@ -298,6 +324,7 @@ function ReviewActions({ sub }: { sub: Submission }) {
   const decide = (decision: "approve" | "revise") => {
     if (decision === "revise" && feedback.trim().length < 5) return setError("บอกสิ่งที่ต้องแก้อย่างน้อย 5 ตัวอักษร เพื่อให้สมาชิกแก้ได้ตรงจุด");
     dispatch({ type: "reviewSubmission", submissionId: sub.id, decision, feedback });
+    if (decision === "approve") onApprove();
     toast(decision === "approve" ? "อนุมัติงานแล้ว งานย้ายไป “เสร็จสิ้น”" : "ส่งกลับให้แก้ไขแล้ว");
   };
 
@@ -324,6 +351,7 @@ export function ReviewSection({ task }: { task: Task }) {
   const toast = useToast();
   const [composing, setComposing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [justApproved, setJustApproved] = useState(false);
 
   const subs = db.submissions.filter((s) => s.task_id === task.id).sort((a, b) => b.version - a.version);
   const latest = subs[0];
@@ -360,7 +388,7 @@ export function ReviewSection({ task }: { task: Task }) {
                 : <>รอ {reviewers.join(" หรือ ") || "หัวหน้าทีม"} รีวิว</>}
           </p>
           <SubmissionCard sub={latest} />
-          {mayReview && <ReviewActions sub={latest} />}
+          {mayReview && <ReviewActions sub={latest} onApprove={() => setJustApproved(true)} />}
           {latest.submitter_id === me?.id && latest.status === "submitted" && (
             <Button variant="ghost" size="sm" className="mt-3" onClick={() => { dispatch({ type: "withdrawSubmission", submissionId: latest.id }); deleteFiles(latest.files.filter((f) => f.stored).map((f) => f.id)).catch(() => {}); toast("ยกเลิกการส่งแล้ว งานกลับไป “กำลังดำเนินการ”"); }}>
               <Undo2 className="size-4" />ยกเลิกการส่ง
@@ -370,6 +398,7 @@ export function ReviewSection({ task }: { task: Task }) {
       )}
 
       {task.status === "done" && latest?.status === "approved" && <SubmissionCard sub={latest} />}
+      {task.status === "done" && justApproved && <ApprovedBurst />}
       {task.status === "done" && !latest && <p className="text-sm text-muted">งานนี้ปิดไปก่อนมีระบบรีวิวงาน จึงไม่มีประวัติการส่ง</p>}
 
       {(task.status === "todo" || task.status === "doing") && (

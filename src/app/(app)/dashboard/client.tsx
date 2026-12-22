@@ -105,7 +105,7 @@ function Dashboard() {
         </Panel>
       </motion.div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-5">
           <motion.div variants={item}>
             <Panel aria-labelledby="proj-h">

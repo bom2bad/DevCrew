@@ -65,6 +65,7 @@ function ProjectsView() {
   const join = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim()) return setErrors({ code: "ใส่โค้ดที่ได้จากหัวหน้าทีม" });
+    setErrors({}); // so a second wrong try shakes the field again
     setBusy(true);
     const { data: teamId, error } = await supabase.rpc("join_team", { p_code: code });
     if (!error) await refresh();
@@ -84,7 +85,7 @@ function ProjectsView() {
         action={<div className="flex flex-wrap gap-2">{joinButton}<Button onClick={() => open("create")}><Plus className="size-4" />สร้างทีม</Button></div>} />
 
       {/* Projects take the main column; teams sit beside them on wide screens instead of leaving empty space */}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel>
           <PanelTitle icon={<Folder />} right={`${projects.length} โปรเจกต์`}>โปรเจกต์ของฉัน</PanelTitle>
           <div role="tablist" aria-label="สถานะโปรเจกต์" className="mb-5 flex w-fit rounded-xl border border-line bg-base p-1">
