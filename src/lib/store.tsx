@@ -128,6 +128,19 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
     return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
 
+  // New messages and read receipts arrive over a WebSocket, on every page. RLS decides which rows Supabase sends.
+  useEffect(() => {
+    if (!userId || !isOnServer(userId)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => { timer ??= setTimeout(() => { timer = undefined; refresh(); }, 200); }; // a burst of messages loads once
+    const channel = supabase.channel(`chat-${Math.random()}`) // a new name each time: the old channel may still be closing
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages", filter: `recipient_id=eq.${userId}` }, soon)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "direct_messages", filter: `sender_id=eq.${userId}` }, soon)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "project_messages", filter: `sender_id=neq.${userId}` }, soon)
+      .subscribe((status) => { if (status === "SUBSCRIBED") soon(); }); // also after a lost connection: fetch what was missed
+    return () => { clearTimeout(timer); supabase.removeChannel(channel); };
+  }, [userId, refresh]);
+
   const me = state.db.profiles.find((p) => p.id === state.userId) ?? null;
   const myTeamIds = useMemo(
     () => state.db.team_members.filter((m) => m.user_id === state.userId).map((m) => m.team_id),

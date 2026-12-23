@@ -112,7 +112,7 @@ const PRIORITY_CHIP: Record<Priority, string> = {
   high: "bg-danger/14 text-danger-fg",
 };
 export function PriorityChip({ priority }: { priority: Priority }) {
-  return <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium", PRIORITY_CHIP[priority])}>{PRIORITY_LABEL[priority]}</span>;
+  return <span className={cn("whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium", PRIORITY_CHIP[priority])}>{PRIORITY_LABEL[priority]}</span>;
 }
 
 const STATUS_PILL: Record<TaskStatus, string> = {

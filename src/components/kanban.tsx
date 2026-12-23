@@ -29,7 +29,7 @@ function CardBody({ task, dragging }: { task: Task; dragging?: boolean }) {
       <p className={cn("text-[15px] font-medium leading-snug", done && "text-muted line-through decoration-muted/60")}>{task.title}</p>
       <p className="mt-0.5 truncate text-xs text-muted">{project?.name}</p>
       <div className="mt-2 empty:hidden"><CardReviewBadge task={task} /></div>
-      <div className="mt-3 flex items-center gap-2 text-xs">
+      <div className="-mr-5 mt-3 flex flex-wrap items-center gap-2 text-xs">
         <Avatar user={assignee} size={24} />
         <PriorityChip priority={task.priority} />
         {comments > 0 && <span className="inline-flex items-center gap-1 text-muted"><MessageSquare className="size-3.5" aria-hidden />{comments}</span>}

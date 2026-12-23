@@ -444,6 +444,10 @@ create policy "files read" on submission_files for select to authenticated
 create policy "files insert" on submission_files for insert to authenticated
   with check (exists (select 1 from submissions s where s.id = submission_id and s.submitter_id = auth.uid() and s.status in ('submitted', 'in_review')));
 
+-- ---------- Realtime ----------
+-- Supabase pushes new rows of these tables to open pages; the read policies above decide who gets each row.
+alter publication supabase_realtime add table direct_messages, project_messages;
+
 -- ---------- Storage: private bucket for submitted files ----------
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('submissions', 'submissions', false, 10485760)

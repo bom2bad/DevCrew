@@ -71,8 +71,10 @@ export function authErrors(error: AuthError): Record<string, string> {
     case "email_not_confirmed": return { email: "ยังไม่ได้ยืนยันอีเมล เปิดลิงก์ในอีเมลที่เราส่งให้ก่อน" };
     case "email_exists":
     case "user_already_exists": return { email: "อีเมลนี้มีบัญชีแล้ว ลองเข้าสู่ระบบแทน" };
+    case "email_address_not_authorized": return { email: "ระบบยังส่งอีเมลไปที่อยู่นี้ไม่ได้ ลองใหม่ภายหลัง" };
     case "email_address_invalid": return { email: "ใช้อีเมลนี้สมัครไม่ได้ ลองใช้อีเมลอื่น" };
     case "weak_password": return { password: "รหัสผ่านเดาง่ายเกินไป ลองตั้งให้ยาวขึ้น" };
+    case "same_password": return { password: "ใช้รหัสผ่านที่ไม่ซ้ำกับรหัสเดิม" };
     case "over_email_send_rate_limit":
     case "over_request_rate_limit": return { form: "มีการขอบ่อยเกินไป รอสักครู่แล้วลองใหม่" };
     default: return { form: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ ลองใหม่อีกครั้ง" };

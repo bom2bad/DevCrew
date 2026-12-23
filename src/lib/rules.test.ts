@@ -171,6 +171,16 @@ test("signing out removes private messages and teammates that came from the serv
   assert.deepEqual([out.messages.map((m) => m.body), out.profiles.map((p) => p.id)], [["local"], ["own", "mem"]]);
 });
 
+test("owners and admins remove members, anyone can leave, and the owner always stays", () => {
+  const { as } = setup({ own: "owner", adm: "admin", mem: "member", bob: "member" });
+  const left = (me: string, userId: string) => as(me, { type: "removeMember", teamId: "t", userId }).team_members.map((m) => m.user_id);
+  assert.deepEqual(left("mem", "bob"), ["own", "adm", "mem", "bob"]);
+  assert.deepEqual(left("adm", "own"), ["own", "adm", "mem", "bob"]);
+  assert.deepEqual(left("own", "own"), ["own", "adm", "mem", "bob"]);
+  assert.deepEqual(left("adm", "bob"), ["own", "adm", "mem"]);
+  assert.deepEqual(left("mem", "mem"), ["own", "adm"]);
+});
+
 test("a project's group chat is for its team, and counts unread messages per person", () => {
   const { as } = setup({ own: "owner", mem: "member" });
   assert.equal(as("stranger", { type: "sendProjectMessage", projectId: "p", body: "hi" }).project_messages.length, 0);

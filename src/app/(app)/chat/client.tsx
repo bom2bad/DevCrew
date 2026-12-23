@@ -331,10 +331,10 @@ function ChatView() {
   const sections = useSections();
   const online = isOnServer(me?.id ?? null);
 
-  // shortcut: new messages are fetched every 10 s while this page is open; switch to Supabase Realtime when that feels slow.
+  // New messages arrive at once (store.tsx); this catches up on networks that block WebSockets.
   useEffect(() => {
     if (!online) return;
-    const t = setInterval(() => { if (!document.hidden) refresh(); }, 10_000);
+    const t = setInterval(() => { if (!document.hidden) refresh(); }, 30_000);
     return () => clearInterval(t);
   }, [online, refresh]);
 

@@ -30,6 +30,7 @@ export type Action =
   | { type: "resetInviteCode"; teamId: string }
   | { type: "inviteMember"; teamId: string; email: string }
   | { type: "setRole"; teamId: string; userId: string; role: Role }
+  | { type: "removeMember"; teamId: string; userId: string } // yourself = leave the team
   | { type: "createProject"; teamId: string; name: string; description: string; deadline: string }
   | { type: "createTask"; projectId: string; title: string; description: string; priority: Priority; due_date: string; assignee_id: string | null; status?: TaskStatus }
   | { type: "moveTask"; taskId: string; status: TaskStatus }
@@ -251,6 +252,15 @@ export function reducer(state: State, action: Action): State {
         ...state,
         db: { ...db, team_members: db.team_members.map((m) => (m.team_id === action.teamId && m.user_id === action.userId && m.role !== "owner" ? { ...m, role: action.role } : m)) },
       };
+    }
+
+    case "removeMember": {
+      // Same as the "members delete" RLS policy: owners and admins remove others, anyone may leave, the owner always stays.
+      const { teamId, userId } = action;
+      const role = roleIn(db, teamId, userId);
+      if (!role || role === "owner" || (userId !== me && !canManage(roleIn(db, teamId, me)))) return state;
+      const next = { ...db, team_members: db.team_members.filter((m) => m.team_id !== teamId || m.user_id !== userId) };
+      return { ...state, db: userId === me ? next : log(next, teamId, me, "removed_member", db.profiles.find((p) => p.id === userId)!.username) };
     }
 
     case "createProject": {

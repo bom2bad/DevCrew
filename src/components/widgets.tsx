@@ -53,10 +53,9 @@ export function StatCard({ icon, tint, value, label, delta, spark, sparkColor }:
       <div className="w-full min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2">
           <span className="text-2xl font-bold tabular-nums"><CountUp to={value} /></span>
-          {delta && <span className="whitespace-nowrap text-xs font-medium text-brand-fg">{delta}</span>}
           <span className="ml-auto hidden shrink-0 sm:block"><Sparkline data={spark} color={sparkColor} /></span>
         </div>
-        <p className="truncate text-sm text-muted">{label}</p>
+        <p className="truncate text-sm text-muted">{label}{delta && <span className="text-xs font-medium text-brand-fg"> {delta}</span>}</p>
       </div>
     </div>
   );

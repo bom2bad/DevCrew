@@ -11,6 +11,7 @@ import { toDateInput } from "./utils";
 
 export function isRemote(action: Action): boolean {
   switch (action.type) {
+    case "removeMember":
     case "createProject":
       return isOnServer(action.teamId);
     case "deleteProject":
@@ -54,6 +55,13 @@ export async function runRemote(db: DB, me: string, action: Action): Promise<voi
   // .single() turns "no row changed" (deleted, or no longer allowed) into an error.
 
   switch (action.type) {
+    case "removeMember": {
+      const { teamId, userId } = action;
+      await supabase.from("team_members").delete().eq("team_id", teamId).eq("user_id", userId).select("id").single().throwOnError();
+      if (userId === me) return; // someone who left can no longer write to the team's history
+      return log(teamId, "removed_member", db.profiles.find((p) => p.id === userId)!.username);
+    }
+
     case "createProject": {
       const { teamId: team_id, name, description, deadline } = action;
       await supabase.from("projects").insert({ team_id, name, description, deadline }).throwOnError();

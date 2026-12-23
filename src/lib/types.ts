@@ -132,6 +132,7 @@ export type ActivityAction =
   | "joined_team"
   | "created_project"
   | "deleted_project"
+  | "removed_member"
   | "created_task"
   | "moved_task"
   | "commented"

@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, FolderPlus, Lock, MessageCircle, Trash2, UserPlus } from "lucide-react";
+import { ArrowLeft, FolderPlus, Lock, LogOut, MessageCircle, Trash2, UserMinus, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -12,7 +12,7 @@ import { useToast } from "@/components/providers";
 import { Avatar, Button, EmptyState, Field, inputClass, Modal, PageHeader, Progress } from "@/components/ui";
 import { isOnServer, useStore } from "@/lib/store";
 import { supabase, teamError } from "@/lib/supabase";
-import { ROLE_LABEL, type Role } from "@/lib/types";
+import { ROLE_LABEL, type Profile, type Role } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { fieldErrors, projectSchema } from "@/lib/validations";
 
@@ -25,6 +25,7 @@ export default function TeamDetailPage() {
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState<Profile | null>(null);
   const [busy, setBusy] = useState(false);
   const online = isOnServer(id);
   const router = useRouter();
@@ -89,6 +90,17 @@ export default function TeamDetailPage() {
     toast(`เปลี่ยนบทบาท ${name} แล้ว`);
   };
 
+  const removeMember = async (user: Profile) => {
+    setBusy(true);
+    const problem = await act({ type: "removeMember", teamId: id, userId: user.id });
+    setBusy(false);
+    setRemoving(null);
+    if (problem) return toast("ทำไม่สำเร็จ ลองใหม่อีกครั้ง", true);
+    if (user.id !== me?.id) return toast(`นำ ${user.username} ออกจากทีมแล้ว`);
+    router.replace("/projects");
+    toast(`ออกจากทีม “${team.name}” แล้ว`);
+  };
+
   const deleteTeam = async () => {
     if (online && (await supabase.from("teams").delete().eq("id", id).select("id").single()).error) {
       return toast("ลบทีมไม่สำเร็จ ลองใหม่อีกครั้ง", true);
@@ -148,36 +160,45 @@ export default function TeamDetailPage() {
               {members.map((m) => {
                 const u = db.profiles.find((p) => p.id === m.user_id)!;
                 return (
-                  <motion.li key={m.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="flex items-center gap-3 py-2">
+                  <motion.li key={m.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                     <Avatar user={u} size={36} />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-24 flex-1">
                       <p className="truncate text-sm font-semibold">{u.username}{u.id === me?.id && <span className="text-muted"> (คุณ)</span>}</p>
                       <p className="truncate text-xs text-muted">{u.title ?? "ยังไม่ระบุตำแหน่ง"}</p>
                     </div>
-                    {u.id !== me?.id && (
-                      <Link href={`/chat?u=${u.id}`} aria-label={`ส่งข้อความถึง ${u.username}`} title="แชทส่วนตัว"
-                        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-brand/10 hover:text-brand-fg">
-                        <MessageCircle className="size-4" />
-                      </Link>
-                    )}
-                    {myRole === "owner" && m.role !== "owner" ? (
-                      <select aria-label={`บทบาทของ ${u.username}`} value={m.role}
-                        onChange={(e) => setRole(u.id, u.username, e.target.value as Role)}
-                        className="min-h-9 cursor-pointer rounded-lg border border-line bg-base px-2 text-xs">
-                        <option value="admin">แอดมิน</option>
-                        <option value="member">สมาชิก</option>
-                      </select>
-                    ) : (
-                      <span className="text-xs text-muted">{ROLE_LABEL[m.role]}</span>
-                    )}
+                    <div className="ml-auto flex items-center gap-2">
+                      {u.id !== me?.id && (
+                        <Link href={`/chat?u=${u.id}`} aria-label={`ส่งข้อความถึง ${u.username}`} title="แชทส่วนตัว"
+                          className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-brand/10 hover:text-brand-fg">
+                          <MessageCircle className="size-4" />
+                        </Link>
+                      )}
+                      {myRole === "owner" && m.role !== "owner" ? (
+                        <select aria-label={`บทบาทของ ${u.username}`} value={m.role}
+                          onChange={(e) => setRole(u.id, u.username, e.target.value as Role)}
+                          className="min-h-9 cursor-pointer rounded-lg border border-line bg-base px-2 text-xs">
+                          <option value="admin">แอดมิน</option>
+                          <option value="member">สมาชิก</option>
+                        </select>
+                      ) : (
+                        <span className="text-xs text-muted">{ROLE_LABEL[m.role]}</span>
+                      )}
+                      {canManage && u.id !== me?.id && m.role !== "owner" && (
+                        <button type="button" onClick={() => setRemoving(u)} aria-label={`นำ ${u.username} ออกจากทีม`} title="นำออกจากทีม"
+                          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-danger/10 hover:text-danger-fg">
+                          <UserMinus className="size-4" />
+                        </button>
+                      )}
+                    </div>
                   </motion.li>
                 );
               })}
             </AnimatePresence>
           </ul>
           <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-            เจ้าของทีมเปลี่ยนบทบาทและลบทีมได้ · เจ้าของและแอดมินสร้างหรือลบโปรเจกต์ เชิญสมาชิก และลบงานได้ · สมาชิกเพิ่มงาน ย้ายสถานะ และคอมเมนต์ได้
+            เจ้าของทีมเปลี่ยนบทบาทและลบทีมได้ · เจ้าของและแอดมินสร้างหรือลบโปรเจกต์ เชิญหรือนำสมาชิกออก และลบงานได้ · สมาชิกเพิ่มงาน ย้ายสถานะ และคอมเมนต์ได้
           </p>
+          {myRole !== "owner" && <Button variant="danger" size="sm" className="mt-4" onClick={() => setRemoving(me)}><LogOut className="size-4" />ออกจากทีม</Button>}
           {myRole === "owner" && (
             <div className="mt-5 rounded-xl border border-danger/30 p-4">
               <p className="text-sm font-semibold text-danger-fg">ลบทีมนี้</p>
@@ -191,6 +212,20 @@ export default function TeamDetailPage() {
       <ConfirmDelete open={confirming} onClose={() => setConfirming(false)} title="ลบทีม" name={team.name}
         consequences={[`โปรเจกต์ ${projects.length} โปรเจกต์ และงาน ${db.tasks.filter((t) => projects.some((p) => p.id === t.project_id)).length} งาน`, `สมาชิก ${members.length} คนจะออกจากทีม (บัญชีของแต่ละคนยังอยู่)`, "ความคิดเห็น แชทกลุ่ม และประวัติการทำงานของทีม"]}
         onConfirm={deleteTeam} />
+      <Modal open={!!removing} onClose={() => setRemoving(null)} title={removing?.id === me?.id ? "ออกจากทีม" : "นำสมาชิกออก"}>
+        {removing && (
+          <>
+            <p className="leading-relaxed">
+              {removing.id === me?.id ? "คุณ" : <><strong>{removing.username}</strong> </>}จะไม่เห็นโปรเจกต์ งาน และแชทกลุ่มของทีม “{team.name}” อีก งานที่รับผิดชอบอยู่จะยังเป็นชื่อเดิมจนกว่าจะมีคนเปลี่ยน
+              {removing.id !== me?.id && " ถ้าไม่อยากให้กลับเข้ามาเอง ให้เปลี่ยนโค้ดเชิญด้วย"}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setRemoving(null)}>ยกเลิก</Button>
+              <Button type="button" variant="danger" disabled={busy} onClick={() => removeMember(removing)}>{removing.id === me?.id ? "ออกจากทีม" : "นำออก"}</Button>
+            </div>
+          </>
+        )}
+      </Modal>
       <Modal open={modal === "project"} onClose={close} title="สร้างโปรเจกต์ใหม่">
         <form onSubmit={createProject} className="flex flex-col gap-4" noValidate>
           <Field label="ชื่อโปรเจกต์" error={errors.name}>
