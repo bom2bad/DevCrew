@@ -171,6 +171,32 @@ test("signing out removes private messages and teammates that came from the serv
   assert.deepEqual([out.messages.map((m) => m.body), out.profiles.map((p) => p.id)], [["local"], ["own", "mem"]]);
 });
 
+test("a message shows while it is being sent, and becomes the saved one exactly once", () => {
+  const [ann, bob, project, saved] = ["a", "b", "c", "d"].map((c) => c.repeat(36));
+  const row = { id: saved, project_id: project, sender_id: ann, body: "hi", created_at: "2027-01-01T00:00:00Z" };
+  const rows = account({
+    profiles: [ann, bob].map((id) => ({ id, username: id, email: "", color: "" })),
+    teams: [{ id: ann, name: "", description: "", owner_id: ann, created_at: "" }],
+    team_members: [ann, bob].map((id) => ({ id, team_id: ann, user_id: id, role: "member" as const })),
+    projects: [{ id: project, team_id: ann, name: "", description: "", status: "active", deadline: "" }],
+  });
+  const run = (from: State, ...actions: Action[]) => actions.reduce(reducer, from);
+  const ids = (s: State) => s.db.project_messages.filter((m) => m.project_id === project).map((m) => m.id);
+  const sending = run({ db: account({}), userId: null, hydrated: true }, { type: "signIn", userId: ann, account: rows }, { type: "sendProjectMessage", projectId: project, body: "hi", id: "tmp" });
+  const arrived: Action = { type: "messageArrived", message: row, sentAs: "tmp" };
+  assert.deepEqual(ids(run(sending, { type: "syncAccount", userId: ann, account: rows })), ["tmp"]); // a reload in between keeps it
+  assert.deepEqual(ids(run(sending, arrived, arrived)), [saved]);
+  assert.deepEqual(ids(run(sending, { type: "syncAccount", userId: ann, account: { ...rows, project_messages: [row] } }, arrived)), [saved]);
+  assert.deepEqual(ids(run(sending, { type: "messageFailed", id: "tmp" })), []);
+  assert.deepEqual(ids(run(sending, { type: "hydrate", state: sending })), []);
+  assert.deepEqual(ids(run(sending, { type: "logout" })), []);
+
+  // A late first copy must not undo a read receipt.
+  const dm = { id: saved, sender_id: ann, recipient_id: bob, body: "hi", created_at: "2027-01-01T00:00:00Z", read_at: null };
+  const read = run(sending, { type: "messageArrived", message: { ...dm, read_at: "2027-01-02T00:00:00Z" } }, { type: "messageArrived", message: dm });
+  assert.deepEqual(read.db.messages.map((m) => m.read_at), ["2027-01-02T00:00:00Z"]);
+});
+
 test("owners and admins remove members, anyone can leave, and the owner always stays", () => {
   const { as } = setup({ own: "owner", adm: "admin", mem: "member", bob: "member" });
   const left = (me: string, userId: string) => as(me, { type: "removeMember", teamId: "t", userId }).team_members.map((m) => m.user_id);

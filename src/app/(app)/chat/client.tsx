@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Check, CheckCheck, ChevronDown, FolderKanban, Lock, MessageCircle, Search, SendHorizontal, Users } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, ChevronDown, Clock, FolderKanban, Lock, MessageCircle, Search, SendHorizontal, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -277,7 +277,7 @@ function Thread({ room, listHref }: { room: Room; listHref: string }) {
             const sender = db.profiles.find((p) => p.id === m.sender_id);
             const grouped = !newDay && prev?.sender_id === m.sender_id;
             return (
-              <motion.div key={m.id} layout="position" initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 420, damping: 32 }}>
+              <motion.div key={m.id} layout="position" initial={mine && isOnServer(m.id) ? false /* already animated while it was being sent */ : { opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 420, damping: 32 }}>
                 {newDay && (
                   <div className="my-4 flex items-center gap-3 text-[11px] text-muted">
                     <span className="h-px flex-1 bg-line" />{dayLabel(m.created_at)}<span className="h-px flex-1 bg-line" />
@@ -293,7 +293,7 @@ function Thread({ room, listHref }: { room: Room; listHref: string }) {
                     </p>
                     <p className={cn("mt-1 flex items-center gap-1 text-[11px] text-muted", mine && "justify-end")}>
                       {time(m.created_at)}
-                      {mine && m.id === lastMine?.id && ("read_at" in m && m.read_at
+                      {mine && isOnServer(me!.id) && !isOnServer(m.id) && isOnServer(room.id) ? <><Clock className="size-3.5" aria-hidden />กำลังส่ง</> : mine && m.id === lastMine?.id && ("read_at" in m && m.read_at
                         ? <><CheckCheck className="size-3.5 text-brand-fg" aria-hidden />อ่านแล้ว</>
                         : <><Check className="size-3.5" aria-hidden />ส่งแล้ว</>)}
                     </p>

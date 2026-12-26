@@ -1,6 +1,6 @@
 // The .ts extension lets Node run this file directly in the tests.
 import { createSeed, DEMO_USER_ID } from "./seed.ts";
-import type { ActivityAction, Attachment, DB, Priority, Role, Submission, Task, TaskStatus } from "./types";
+import type { ActivityAction, Attachment, DB, DirectMessage, Priority, ProjectMessage, Role, Submission, Task, TaskStatus } from "./types";
 
 /*
   Local "backend" for the demo.
@@ -43,12 +43,14 @@ export type Action =
   | { type: "withdrawSubmission"; submissionId: string }
   | { type: "startReview"; submissionId: string }
   | { type: "reviewSubmission"; submissionId: string; decision: "approve" | "revise"; feedback: string }
-  | { type: "sendMessage"; to: string; body: string }
+  | { type: "sendMessage"; to: string; body: string; id?: string }
   | { type: "markRead"; from: string }
-  | { type: "sendProjectMessage"; projectId: string; body: string }
+  | { type: "sendProjectMessage"; projectId: string; body: string; id?: string }
+  | { type: "messageArrived"; message: DirectMessage | ProjectMessage; sentAs?: string } // sentAs: the id it had on screen while it was being sent
+  | { type: "messageFailed"; id: string }
   | { type: "readProject"; projectId: string; readAt: string }; // readAt: when the newest message I have seen was sent
 
-const uid = () => Math.random().toString(36).slice(2, 10);
+export const uid = () => Math.random().toString(36).slice(2, 10);
 const now = () => new Date().toISOString();
 
 /** Accounts and teams on Supabase have a UUID; the demo data has short ids like "u1". */
@@ -167,14 +169,21 @@ function withServerRows(db: DB, account: DB): DB {
     submissions: merge(db.submissions, account.submissions, (s) => s.task_id),
     activity_logs: merge(db.activity_logs, account.activity_logs, (a) => a.team_id).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
     messages: merge(db.messages, account.messages, (m) => m.id),
-    project_messages: merge(db.project_messages, account.project_messages, (m) => m.project_id),
+    project_messages: merge(db.project_messages, account.project_messages, (m) => (isOnServer(m.id) ? m.project_id : m.id)), // keeps a message that is still being sent,
     project_reads: merge(db.project_reads, account.project_reads, (r) => r.project_id),
   };
 }
 
+/** Drops messages that were still being sent (a short id in a chat on the server): nobody is sending them after a reload or signing out. */
+const withoutUnsent = (db: DB): DB => ({
+  ...db,
+  messages: db.messages.filter((m) => isOnServer(m.id) || !isOnServer(m.sender_id) || !isOnServer(m.recipient_id)),
+  project_messages: db.project_messages.filter((m) => isOnServer(m.id) || !isOnServer(m.project_id)),
+});
+
 /** Leaves nothing from the server on this computer, except people who are in a team saved only here. */
 function signedOut(state: State): State {
-  const db = withServerRows(state.db, NO_ROWS);
+  const db = withServerRows(withoutUnsent(state.db), NO_ROWS);
   const local = new Set(db.team_members.map((m) => m.user_id));
   return { ...state, userId: null, db: { ...db, profiles: db.profiles.filter((p) => !isOnServer(p.id) || local.has(p.id)) } };
 }
@@ -187,7 +196,7 @@ export function reducer(state: State, action: Action): State {
       const { project_messages, project_reads } = createSeed();
       const saved: DB = Object.assign({ project_messages, project_reads }, action.state.db); // data saved before projects had a chat
       const tasks = saved.tasks.map((t) => (t.status === "review" && !latestSubmission(saved, t.id) ? { ...t, status: "doing" as const } : t));
-      return { ...action.state, db: withInviteCodes({ ...saved, tasks }), hydrated: true };
+      return { ...action.state, db: withInviteCodes(withoutUnsent({ ...saved, tasks })), hydrated: true };
     }
     case "login":
       return { ...state, userId: action.userId };
@@ -406,7 +415,7 @@ export function reducer(state: State, action: Action): State {
     case "sendMessage": {
       const body = action.body.trim();
       if (!body || body.length > 2000 || !sharesTeam(db, me, action.to)) return state;
-      const msg = { id: uid(), sender_id: me, recipient_id: action.to, body, created_at: now(), read_at: null };
+      const msg = { id: action.id ?? uid(), sender_id: me, recipient_id: action.to, body, created_at: now(), read_at: null };
       return { ...state, db: { ...db, messages: [...db.messages, msg] } };
     }
 
@@ -420,9 +429,22 @@ export function reducer(state: State, action: Action): State {
       const body = action.body.trim();
       const project = db.projects.find((p) => p.id === action.projectId);
       if (!body || body.length > 2000 || !project || !roleIn(db, project.team_id, me)) return state;
-      const msg = { id: uid(), project_id: project.id, sender_id: me, body, created_at: now() };
+      const msg = { id: action.id ?? uid(), project_id: project.id, sender_id: me, body, created_at: now() };
       return { ...state, db: { ...db, project_messages: [...db.project_messages, msg] } };
     }
+
+    case "messageArrived": {
+      const { message, sentAs } = action;
+      const put = <T extends { id: string }>(rows: T[], row: T) => {
+        // Already here: only a read receipt is news. The first copy may arrive after it.
+        if (rows.some((r) => r.id === row.id)) return rows.filter((r) => r.id !== sentAs).map((r) => (r.id === row.id && "read_at" in row && row.read_at ? row : r));
+        return rows.some((r) => r.id === sentAs) ? rows.map((r) => (r.id === sentAs ? row : r)) : [...rows, row];
+      };
+      return { ...state, db: "project_id" in message ? { ...db, project_messages: put(db.project_messages, message) } : { ...db, messages: put(db.messages, message) } };
+    }
+
+    case "messageFailed":
+      return { ...state, db: { ...db, messages: db.messages.filter((m) => m.id !== action.id), project_messages: db.project_messages.filter((m) => m.id !== action.id) } };
 
     case "readProject": {
       const others = db.project_reads.filter((r) => r.project_id !== action.projectId || r.user_id !== me);

@@ -1,7 +1,7 @@
 import { deleteFiles, getFile } from "./file-store";
 import { isOnServer, teamOfTask, type Action } from "./rules";
 import { supabase } from "./supabase";
-import type { ActivityAction, DB } from "./types";
+import type { ActivityAction, DB, DirectMessage, ProjectMessage } from "./types";
 import { toDateInput } from "./utils";
 
 /*
@@ -47,7 +47,8 @@ async function removeFiles(paths: string[]) {
 const filesOf = (db: DB, taskIds: string[]) =>
   db.submissions.filter((s) => taskIds.includes(s.task_id)).flatMap((s) => s.files.flatMap((f) => f.path ?? []));
 
-export async function runRemote(db: DB, me: string, action: Action): Promise<void> {
+/** Sending a message gives back the saved row. */
+export async function runRemote(db: DB, me: string, action: Action): Promise<DirectMessage | ProjectMessage | void> {
   // The history is a nice-to-have: failing to write it must not make a saved change look like an error.
   const log = async (team_id: string, type: ActivityAction, target: string, meta?: string) => {
     await supabase.from("activity_logs").insert({ team_id, actor_id: me, action: type, target, meta });
@@ -96,16 +97,14 @@ export async function runRemote(db: DB, me: string, action: Action): Promise<voi
       return;
 
     case "sendMessage":
-      await supabase.from("direct_messages").insert({ sender_id: me, recipient_id: action.to, body: action.body.trim() }).throwOnError();
-      return;
+      return (await supabase.from("direct_messages").insert({ sender_id: me, recipient_id: action.to, body: action.body.trim() }).select().single().throwOnError()).data;
 
     case "markRead":
       await supabase.from("direct_messages").update({ read_at: new Date().toISOString() }).eq("sender_id", action.from).eq("recipient_id", me).is("read_at", null).throwOnError();
       return;
 
     case "sendProjectMessage":
-      await supabase.from("project_messages").insert({ project_id: action.projectId, sender_id: me, body: action.body.trim() }).throwOnError();
-      return;
+      return (await supabase.from("project_messages").insert({ project_id: action.projectId, sender_id: me, body: action.body.trim() }).select().single().throwOnError()).data;
 
     case "readProject":
       await supabase.from("project_reads").upsert({ project_id: action.projectId, user_id: me, read_at: action.readAt }).throwOnError();

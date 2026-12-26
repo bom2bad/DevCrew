@@ -3,10 +3,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from "react";
 import { keepOnlyFiles } from "./file-store";
 import { isRemote, runRemote, taskError } from "./remote";
-import { canReview, isOnServer, latestSubmission, reducer, roleIn, unreadInProject, type Action, type State } from "./rules";
+import { canReview, isOnServer, latestSubmission, reducer, roleIn, uid, unreadInProject, type Action, type State } from "./rules";
 import { createSeed } from "./seed";
 import { loadAccount, supabase } from "./supabase";
-import type { DB, Role, Submission } from "./types";
+import type { DB, DirectMessage, ProjectMessage, Role, Submission } from "./types";
 
 export { canReview, canSubmit, isOnServer, latestSubmission, moveBlockReason, sharesTeam, teamByCode, unreadInProject, type Action } from "./rules";
 export { DEMO_JOIN_CODE, DEMO_USER_ID } from "./seed";
@@ -92,21 +92,46 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
   const latest = useRef(state);
   useEffect(() => { latest.current = state; });
 
+  // Messages that arrived while the newest load was running: it may not include them, so they are added again after it.
+  const arrivals = useRef<Action[]>([]);
+  const arrive = useCallback((message: DirectMessage | ProjectMessage, sentAs?: string) => {
+    const action: Action = { type: "messageArrived", message, sentAs };
+    arrivals.current.push(action);
+    dispatch(action);
+  }, []);
+
   const refresh = useCallback(async () => {
     if (!userId || !isOnServer(userId)) return;
     const mine = ++turn.current;
+    arrivals.current = [];
     try {
       const account = await loadAccount(userId);
-      if (mine === turn.current) dispatch({ type: "syncAccount", userId, account });
+      if (mine !== turn.current) return;
+      dispatch({ type: "syncAccount", userId, account });
+      arrivals.current.forEach(dispatch);
     } catch { /* offline: keep the saved copy */ }
   }, [userId]);
 
   const act = useCallback(async (action: Action) => {
     if (!isRemote(action) || !userId) { dispatch(action); return null; }
-    turn.current++;
     const { db } = latest.current;
+    // Chat never waits for a full reload: a message shows at once, and only its own row comes back.
+    if (action.type === "sendMessage" || action.type === "sendProjectMessage") {
+      const id = uid();
+      dispatch({ ...action, id });
+      try {
+        const saved = await runRemote(db, userId, action);
+        if (saved) arrive(saved, id);
+        return null;
+      } catch (error) {
+        dispatch({ type: "messageFailed", id });
+        refresh();
+        return taskError(error);
+      }
+    }
     // Moving a card, changing a field or reading a chat shows at once, and is put back if the server refuses.
     const reading = action.type === "markRead" || action.type === "readProject";
+    if (!reading) turn.current++;
     const instant = reading || action.type === "moveTask" || action.type === "updateTask";
     if (instant) dispatch(action);
     let problem: string | null = null;
@@ -117,10 +142,11 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
       // An open chat would mark itself read again at once, over and over: the next load brings the true state instead.
       if (instant && !reading) dispatch({ type: "syncAccount", userId, account: db });
     }
+    if (reading && !problem) return null;
     const loaded = refresh();
     if (!problem) await loaded; // offline, loading retries for several seconds: tell the user first
     return problem;
-  }, [userId, refresh]);
+  }, [userId, refresh, arrive]);
 
   // Coming back to the tab shows what teammates did in the meantime.
   useEffect(() => {
@@ -132,14 +158,20 @@ export function StoreProvider({ children, onSaveError }: { children: React.React
   useEffect(() => {
     if (!userId || !isOnServer(userId)) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const soon = () => { timer ??= setTimeout(() => { timer = undefined; refresh(); }, 200); }; // a burst of messages loads once
+    const soon = () => { timer ??= setTimeout(() => { timer = undefined; refresh(); }, 200); }; // several at once load once
+    const got = ({ new: row }: { new: DirectMessage | ProjectMessage }) => {
+      arrive(row);
+      const { profiles, projects } = latest.current.db;
+      // From a new teammate or project: load those too.
+      if (!profiles.some((p) => p.id === row.sender_id) || ("project_id" in row && !projects.some((p) => p.id === row.project_id))) soon();
+    };
     const channel = supabase.channel(`chat-${Math.random()}`) // a new name each time: the old channel may still be closing
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages", filter: `recipient_id=eq.${userId}` }, soon)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "direct_messages", filter: `sender_id=eq.${userId}` }, soon)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "project_messages", filter: `sender_id=neq.${userId}` }, soon)
+      .on<DirectMessage>("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages", filter: `recipient_id=eq.${userId}` }, got)
+      .on<DirectMessage>("postgres_changes", { event: "UPDATE", schema: "public", table: "direct_messages", filter: `sender_id=eq.${userId}` }, got)
+      .on<ProjectMessage>("postgres_changes", { event: "INSERT", schema: "public", table: "project_messages", filter: `sender_id=neq.${userId}` }, got)
       .subscribe((status) => { if (status === "SUBSCRIBED") soon(); }); // also after a lost connection: fetch what was missed
     return () => { clearTimeout(timer); supabase.removeChannel(channel); };
-  }, [userId, refresh]);
+  }, [userId, refresh, arrive]);
 
   const me = state.db.profiles.find((p) => p.id === state.userId) ?? null;
   const myTeamIds = useMemo(
